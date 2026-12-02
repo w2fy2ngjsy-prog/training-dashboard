@@ -13,7 +13,15 @@ interface Props {
   fmtX: (x: string) => string;
   /** Bars: hide the value-0 tooltip noise. */
   zeroBase?: boolean;
+  /** Place points by date instead of evenly (irregular entries like weigh-ins). */
+  timeScale?: boolean;
+  /** Draw the data as faint dots only; the overlay carries the line. */
+  pointsOnly?: boolean;
+  /** Second series drawn as the main line (e.g. weekly average). */
+  overlay?: Pt[];
 }
+
+const dayMs = (x: string) => new Date(x + "T12:00").getTime();
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -40,14 +48,14 @@ export function niceCeil(v: number): number {
 }
 
 /** Quiet SVG chart: 3 gridlines, end labels, optional dashed target, tap to inspect. */
-export function Chart({ data, kind = "line", target, invert, height = 150, fmtY, fmtX, zeroBase }: Props) {
+export function Chart({ data, kind = "line", target, invert, height = 150, fmtY, fmtX, zeroBase, timeScale, pointsOnly, overlay }: Props) {
   const [ref, W] = useWidth();
   const [sel, setSel] = useState<number | null>(null);
   useEffect(() => setSel(null), [data]);
 
   const n = data.length;
   const iw = Math.max(10, W - PAD.l - PAD.r), ih = height - PAD.t - PAD.b;
-  const vals = data.map((d) => d.y).concat(target != null ? [target] : []);
+  const vals = data.map((d) => d.y).concat(target != null ? [target] : [], overlay?.map((o) => o.y) ?? []);
   let lo = kind === "bar" || zeroBase ? 0 : Math.min(...vals);
   let hi = Math.max(...vals);
   if (kind === "line") {
@@ -58,8 +66,13 @@ export function Chart({ data, kind = "line", target, invert, height = 150, fmtY,
   if (hi === lo) hi = lo + 1;
   if (lo === 0) hi = niceCeil(hi);
 
+  const t0 = timeScale && n ? dayMs(data[0].x) : 0;
+  const t1 = timeScale && n ? dayMs(data[n - 1].x) : 1;
+  const TX = (x: string) => PAD.l + (t1 === t0 ? iw / 2 : ((dayMs(x) - t0) / (t1 - t0)) * iw);
   const X = (i: number) =>
-    kind === "bar" ? PAD.l + (i + 0.5) * (iw / n) : PAD.l + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
+    kind === "bar" ? PAD.l + (i + 0.5) * (iw / n)
+    : timeScale ? TX(data[i].x)
+    : PAD.l + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
   const Y = (v: number) => {
     const t = (v - lo) / (hi - lo);
     return PAD.t + (invert ? t : 1 - t) * ih;
@@ -76,6 +89,7 @@ export function Chart({ data, kind = "line", target, invert, height = 150, fmtY,
 
   const barW = Math.max(2, Math.min(28, (iw / n) * 0.66));
   const path = data.map((d, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(d.y).toFixed(1)}`).join("");
+  const overlayPath = overlay?.map((o, i) => `${i ? "L" : "M"}${TX(o.x).toFixed(1)},${Y(o.y).toFixed(1)}`).join("");
   const s = sel != null ? data[sel] : null;
   const tipLeft = sel != null ? Math.min(Math.max(X(sel), 60), W - 60) : 0;
 
@@ -103,9 +117,11 @@ export function Chart({ data, kind = "line", target, invert, height = 150, fmtY,
             ))
           : (
             <>
-              <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              {!pointsOnly && <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+              {pointsOnly && data.map((d, i) => <circle key={`p${i}`} cx={X(i)} cy={Y(d.y)} r={2.5} fill="var(--text-2)" opacity={0.7} />)}
+              {overlayPath && <path d={overlayPath} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
               {data.map((d, i) =>
-                d.hi || n <= 24 ? (
+                !pointsOnly && (d.hi || n <= 24) ? (
                   <circle key={i} cx={X(i)} cy={Y(d.y)} r={d.hi ? 4.5 : 2.5}
                     fill={d.hi ? "var(--bg)" : "var(--accent)"} stroke="var(--accent)" strokeWidth={d.hi ? 2 : 0} />
                 ) : null,

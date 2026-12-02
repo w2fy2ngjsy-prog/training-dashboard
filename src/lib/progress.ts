@@ -136,3 +136,38 @@ export function activityMonths(logs: Log[], start: string, today = todayFn()) {
     return { x: `${m}-01`, values };
   });
 }
+
+// ── Body ─────────────────────────────────────────────────────
+/** Weigh-ins in range, weekly averages (for the smoothed line), kg to go and the 4-week trend. */
+export function bodyStats(logs: Log[], start: string, target?: number, today = todayFn()) {
+  const all = logs.filter((l): l is WeightLog => l.type === "weight").sort(asc).map((w) => ({ x: w.date, y: w.kg }));
+  const points = all.filter((p) => p.x >= start);
+  const first = points[0]?.x, last = points.at(-1)?.x;
+
+  const weeks = new Map<string, number[]>();
+  points.forEach((p) => { const w = weekStart(p.x); weeks.set(w, [...(weeks.get(w) ?? []), p.y]); });
+  const weekly = [...weeks].map(([w, ys]) => {
+    let x = addDays(w, 3);
+    if (first && x < first) x = first;
+    if (last && x > last) x = last;
+    return { x, y: +(ys.reduce((a, b) => a + b, 0) / ys.length).toFixed(2) };
+  });
+
+  // Least-squares slope over the last 28 days → kg per week.
+  const recent = all.filter((p) => p.x >= addDays(today, -28));
+  let perWeek: number | null = null;
+  if (recent.length >= 2) {
+    const ts = recent.map((p) => new Date(p.x + "T12:00").getTime() / 864e5);
+    const span = ts.at(-1)! - ts[0];
+    if (span >= 3) {
+      const mt = ts.reduce((a, b) => a + b, 0) / ts.length;
+      const my = recent.reduce((a, p) => a + p.y, 0) / recent.length;
+      const num = ts.reduce((a, t, i) => a + (t - mt) * (recent[i].y - my), 0);
+      const den = ts.reduce((a, t) => a + (t - mt) ** 2, 0);
+      perWeek = den ? (num / den) * 7 : null;
+    }
+  }
+
+  const latest = all.at(-1)?.y;
+  return { points, weekly, latest, toGo: latest != null && target != null ? latest - target : null, perWeek };
+}

@@ -3,7 +3,8 @@ import { useRef, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import { STROKE, TypeIcon } from "../components/icons";
 import { exportBackup, planImport } from "../lib/backup";
-import { useDB } from "../lib/store";
+import { setDB, useDB } from "../lib/store";
+import { parseNum } from "../lib/logs";
 
 type Msg = { kind: "ok" | "err" | "info"; text: string } | null;
 
@@ -11,6 +12,21 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const meta = useDB((d) => d.meta);
   const logs = useDB((d) => d.logs);
   const fileRef = useRef<HTMLInputElement>(null);
+  const weightGoal = useDB((d) => d.settings.weightGoal);
+  const [target, setTarget] = useState(weightGoal?.target != null ? String(weightGoal.target) : "");
+  const saveTarget = () => {
+    const v = parseNum(target);
+    if (target.trim() === "") {
+      setDB((d) => ({ ...d, settings: { ...d.settings, weightGoal: undefined } }));
+      return;
+    }
+    if (v == null || v < 30 || v > 250) { setTarget(weightGoal?.target != null ? String(weightGoal.target) : ""); return; }
+    setDB((d) => {
+      const first = d.logs.filter((l) => l.type === "weight").sort((a, b) => a.date.localeCompare(b.date))[0];
+      const start = d.settings.weightGoal?.start ?? (first?.type === "weight" ? first.kg : v);
+      return { ...d, settings: { ...d.settings, weightGoal: { start, target: v } } };
+    });
+  };
   const [msg, setMsg] = useState<Msg>(null);
 
   const onExport = async () => setMsg({ kind: "info", text: await exportBackup() });
@@ -51,6 +67,36 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       </div>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
       {msg && <div className={`notice ${msg.kind === "info" ? "" : msg.kind}`}>{msg.text}</div>}
+
+      <h3 className="eyebrow" style={{ margin: "24px 4px 8px" }}>Body</h3>
+      <div className="list">
+        <div className="row plain">
+          <div className="row-main">
+            <div className="row-title">Weight target</div>
+            <div className="row-sub">Dashed line on the Body chart. Leave empty for none.</div>
+          </div>
+          <input
+            className="input num" inputMode="decimal" aria-label="Weight target in kg" placeholder="kg"
+            style={{ width: 88, height: 40, textAlign: "right" }}
+            value={target}
+            onChange={(e) => {
+              const raw = e.target.value.replace(/[^\d.,]/g, "");
+              setTarget(raw);
+              // Save as soon as it's a plausible weight, so closing the sheet never loses it.
+              const v = parseNum(raw);
+              if (v != null && v >= 30 && v <= 250) {
+                setDB((d) => {
+                  const first = d.logs.filter((l) => l.type === "weight").sort((a, b) => a.date.localeCompare(b.date))[0];
+                  const start = d.settings.weightGoal?.start ?? (first?.type === "weight" ? first.kg : v);
+                  return { ...d, settings: { ...d.settings, weightGoal: { start, target: v } } };
+                });
+              }
+            }}
+            onBlur={saveTarget}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          />
+        </div>
+      </div>
 
       <h3 className="eyebrow" style={{ margin: "24px 4px 8px" }}>Data</h3>
       <div className="list">

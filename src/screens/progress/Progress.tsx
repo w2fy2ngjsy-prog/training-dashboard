@@ -5,15 +5,16 @@ import { GraphCard, startNow } from "../../components/GraphCard";
 import { STROKE } from "../../components/icons";
 import { fmtDayShort, parseDay, today, weekStart } from "../../lib/date";
 import { fmtKm, fmtPace } from "../../lib/format";
-import { activityMonths, exerciseStats, RANGES, rangeStart, runningSeries, surfStats, weightSeries, type Range } from "../../lib/progress";
+import { activityMonths, bodyStats, exerciseStats, RANGES, rangeStart, runningSeries, surfStats, type Range } from "../../lib/progress";
 import { useDB } from "../../lib/store";
 import { openSheet } from "../../lib/ui";
 import type { Log } from "../../types";
 
-type Section = "running" | "strength" | "surf" | "all";
+type Section = "running" | "strength" | "body" | "surf" | "all";
 const SECTIONS: { key: Section; label: string }[] = [
   { key: "running", label: "Running" },
   { key: "strength", label: "Strength" },
+  { key: "body", label: "Body" },
   { key: "surf", label: "Surf" },
   { key: "all", label: "All" },
 ];
@@ -45,7 +46,7 @@ export function Progress() {
 
   return (
     <div>
-      <div className="chips" role="toolbar" aria-label="Progress section">
+      <div className="chips compact" role="toolbar" aria-label="Progress section">
         {SECTIONS.map((s) => (
           <button key={s.key} className="chip" aria-pressed={section === s.key} onClick={() => setSection(s.key)}>{s.label}</button>
         ))}
@@ -55,7 +56,8 @@ export function Progress() {
       </div>
 
       {section === "running" && <Running logs={logs} start={start} goalKm={goalKm} goalPace={goalPace} />}
-      {section === "strength" && <Strength logs={logs} start={start} target={settings.weightGoal?.target} />}
+      {section === "strength" && <Strength logs={logs} start={start} />}
+      {section === "body" && <Body logs={logs} start={start} target={settings.weightGoal?.target} />}
       {section === "surf" && <Surf logs={logs} start={start} />}
       {section === "all" && <All logs={logs} start={start} />}
     </div>
@@ -86,9 +88,8 @@ function Running({ logs, start, goalKm, goalPace }: { logs: L; start: string; go
   );
 }
 
-function Strength({ logs, start, target }: { logs: L; start: string; target?: number }) {
+function Strength({ logs, start }: { logs: L; start: string }) {
   const ex = useMemo(() => exerciseStats(logs, start), [logs, start]);
-  const w = useMemo(() => weightSeries(logs, start), [logs, start]);
   return (
     <>
       <h2 className="section-title" style={{ marginTop: 8 }}>Exercises</h2>
@@ -117,14 +118,50 @@ function Strength({ logs, start, target }: { logs: L; start: string; target?: nu
         </div>
       )}
       <p className="row-sub" style={{ margin: "8px 4px 0" }}>Change in estimated 1-rep max, first to latest session. Tap for detail.</p>
-
-      <h2 className="section-title">Bodyweight</h2>
-      <GraphCard title="Bodyweight" sub={target ? `Dashed line ${target} kg target` : undefined} empty={w.length < 2}
-        emptyText="Log your weight a couple of times to see the trend."
-        summary={startNow(w, kg, fmtDayShort, { fmtDelta: (d) => `${d.toFixed(1)} kg`, lowerIsBetter: target != null && w.length > 0 && target < w[0].y })}>
-        <Chart data={w} target={target} fmtY={kg} fmtX={fmtDayShort} />
-      </GraphCard>
     </>
+  );
+}
+
+function Body({ logs, start, target }: { logs: L; start: string; target?: number }) {
+  const b = useMemo(() => bodyStats(logs, start, target), [logs, start, target]);
+  const losing = target == null || b.points.length === 0 || target < b.points[0].y;
+  const base = startNow(b.points, kg, fmtDayShort, { fmtDelta: (d) => `${d.toFixed(1)} kg`, lowerIsBetter: losing });
+  const delta = b.points.length >= 2 ? b.points.at(-1)!.y - b.points[0].y : 0;
+  const summary = base && { ...base, pct: delta < 0 ? "Lost" : delta > 0 ? "Gained" : "No change" };
+  const rate = b.perWeek;
+
+  return (
+    <GraphCard
+      title="Bodyweight"
+      sub={`Dots: weigh-ins · line: weekly average${target != null ? ` · dashed: ${target} kg target` : ""}`}
+      empty={b.points.length < 2}
+      emptyText="Log your weight a couple of times in this range to see the trend."
+      summary={summary}
+    >
+      <Chart data={b.points} overlay={b.weekly.length >= 2 ? b.weekly : undefined} pointsOnly={b.weekly.length >= 2}
+        timeScale target={target} height={180} fmtY={kg} fmtX={fmtDayShort} />
+      <div className="divider" />
+      <div className="stats">
+        <div className="stat">
+          {target == null ? (
+            <><div className="v">—</div><div className="l">No target set</div></>
+          ) : b.toGo != null && (losing ? b.toGo > 0 : b.toGo < 0) ? (
+            <><div className="v num">{Math.abs(b.toGo).toFixed(1)}<small>kg to go</small></div><div className="l">Target {target} kg</div></>
+          ) : (
+            <><div className="v" style={{ color: "var(--accent)" }}>Reached</div><div className="l">Target {target} kg</div></>
+          )}
+        </div>
+        <div className="stat">
+          <div className="v num" style={rate != null && (losing ? rate < 0 : rate > 0) ? { color: "var(--accent)" } : undefined}>
+            {rate == null ? "—" : `${rate > 0 ? "+" : rate < 0 ? "−" : "±"}${Math.abs(rate).toFixed(2)}`}<small>kg/wk</small>
+          </div>
+          <div className="l">Avg change · last 4 weeks</div>
+        </div>
+      </div>
+      <button className="link" style={{ marginTop: 12, fontSize: 15, color: "var(--accent)", fontWeight: 500 }} onClick={() => openSheet({ kind: "settings" })}>
+        {target == null ? "Set a target in Settings" : "Edit target in Settings"}
+      </button>
+    </GraphCard>
   );
 }
 
