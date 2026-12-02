@@ -1,33 +1,29 @@
-import { Check, ChevronRight, Moon, PersonStanding, Settings as Gear } from "lucide-react";
+import { Check, ChevronRight, Moon, PersonStanding, Plane, Settings as Gear } from "lucide-react";
 import { useMemo } from "react";
+import { Banners } from "../components/Banners";
 import { SESSION_ICON, STROKE, TypeIcon } from "../components/icons";
-import { daysBetween, fmtDayFull, fmtDayLong, today, weekday, weekStart } from "../lib/date";
-import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
-import { useDB } from "../lib/store";
+import { WeekStrip } from "../components/WeekStrip";
 import { postRunItems, routineMinutes } from "../data/routines";
+import { unlockAudio } from "../lib/beep";
+import { daysBetween, fmtDayFull, fmtDayLong, fmtDayShort, today } from "../lib/date";
+import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
+import { isAway, plannedFor, weekSummary } from "../lib/plan";
+import { useDB } from "../lib/store";
 import { openSheet, toast } from "../lib/ui";
 import { openLogger } from "./LogSheet";
-import { unlockAudio } from "../lib/beep";
 import { logPostRun } from "./PostRunSheet";
 
 export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: () => void }) {
   const settings = useDB((d) => d.settings);
-  const evening = useDB((d) => d.meta.eveningStretch);
   const logs = useDB((d) => d.logs);
+  const evening = useDB((d) => d.meta.eveningStretch);
   const day = today();
 
   const goal = settings.goals.find((g) => g.id === settings.activeGoalId) ?? settings.goals[0];
-  const daysLeft = goal ? daysBetween(day, goal.date) : 0;
-  const planned = settings.weekTemplate[weekday(day)] ?? [];
-
-  const week = useMemo(() => {
-    const start = weekStart(day);
-    const inWeek = logs.filter((l) => l.date >= start && l.date <= day);
-    const km = inWeek.reduce((a, l) => a + (l.type === "run" && l.distanceKm ? l.distanceKm : 0), 0);
-    const sessions = inWeek.filter((l) => l.type === "run" || l.type === "gym" || l.type === "surf").length;
-    const plannedCount = Object.values(settings.weekTemplate).flat().filter((s) => s.kind !== "rest" && s.kind !== "prehab" && !s.optional).length;
-    return { km, sessions, plannedCount };
-  }, [logs, settings.weekTemplate, day]);
+  const daysLeft = goal ? Math.max(0, daysBetween(day, goal.date)) : 0;
+  const away = isAway(settings, day) ? settings.awayPeriods.find((p) => day >= p.start && day <= p.end) : undefined;
+  const planned = plannedFor(settings, day).filter((s) => s.kind !== "rest");
+  const week = useMemo(() => weekSummary(settings, logs, day, day), [settings, logs, day]);
 
   return (
     <main className="screen">
@@ -57,17 +53,29 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
         </div>
       )}
 
+      {away && (
+        <div className="card evening">
+          <TypeIcon icon={Plane} accent />
+          <div className="row-main">
+            <div className="row-title">Away mode{away.label ? ` · ${away.label}` : ""}</div>
+            <div className="row-sub">Runs and mobility only, until {fmtDayShort(away.end)}</div>
+          </div>
+        </div>
+      )}
+
+      <Banners today={day} />
+
       {goal && (
-        <button className="card" style={{ width: "100%", textAlign: "left", display: "block" }} onClick={onPlan}>
+        <button className="card" onClick={onPlan}>
           <div className="row-sub" style={{ marginTop: 0 }}>{goal.name}</div>
           <div style={{ display: "flex", alignItems: "baseline", marginTop: 8 }}>
-            <span className="stat-big">{Math.max(0, daysLeft)}</span>
+            <span className="stat-big">{daysLeft}</span>
             <span className="stat-unit">days</span>
           </div>
           <div className="stat-label">
-            {Math.floor(Math.max(0, daysLeft) / 7)} weeks · {goal.approxDate ? "around " : ""}{fmtDayFull(goal.date)}
+            {Math.floor(daysLeft / 7)} weeks{daysLeft % 7 ? ` ${daysLeft % 7} days` : ""} · {goal.approxDate ? "around " : ""}{fmtDayFull(goal.date)}
           </div>
-          {goal.kind === "time" && goal.targetTimeSec && goal.distanceKm && (
+          {goal.kind === "time" && goal.targetTimeSec && goal.distanceKm ? (
             <>
               <div className="divider" />
               <div className="stats">
@@ -76,24 +84,42 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
                 <div className="stat"><div className="v">{fmtKm(goal.distanceKm)}<small>km</small></div><div className="l">Distance</div></div>
               </div>
             </>
-          )}
+          ) : goal.kind === "distance" && goal.targetDistanceKm ? (
+            <>
+              <div className="divider" />
+              <div className="stat"><div className="v">{fmtKm(goal.targetDistanceKm)}<small>km</small></div><div className="l">Distance goal</div></div>
+            </>
+          ) : null}
         </button>
       )}
 
       <h2 className="section-title">Planned</h2>
       <div className="list">
-        {planned.map((s, i) => (
-          <div className="row" key={i}>
-            <TypeIcon icon={SESSION_ICON[s.kind]} accent={s.kind === "run"} />
-            <div className="row-main">
-              <div className="row-title">{s.label}</div>
-              {s.optional && <div className="row-sub">Optional · or surf / rest</div>}
-            </div>
-            {(s.kind === "run" || s.kind === "gym" || s.kind === "surf") && (
-              <button className="btn btn-secondary btn-sm" onClick={() => openLogger(s.kind as "run")}>Log</button>
-            )}
+        {planned.length === 0 && (
+          <div className="row">
+            <TypeIcon icon={Moon} />
+            <div className="row-main"><div className="row-title">Rest day</div></div>
           </div>
-        ))}
+        )}
+        {planned.map((s, i) => {
+          const slot = week.slots.find((x) => x.day === day && x.session === s);
+          const loggable = s.kind === "run" || s.kind === "gym" || s.kind === "surf";
+          return (
+            <div className="row" key={i}>
+              <TypeIcon icon={SESSION_ICON[s.kind]} accent={s.kind === "run"} />
+              <div className="row-main">
+                <div className="row-title">{s.label}</div>
+                {s.optional && <div className="row-sub">Optional · or surf / rest</div>}
+                {s.kind === "prehab" && <div className="row-sub">Shins and ankles · ~6 min</div>}
+              </div>
+              {slot?.status === "done" ? (
+                <span className="status-done"><Check size={16} strokeWidth={2.6} />Done</span>
+              ) : loggable ? (
+                <button className="btn btn-secondary btn-sm" onClick={() => openLogger(s.kind as "run")}>Log it</button>
+              ) : null}
+            </div>
+          );
+        })}
         <div className="row">
           <TypeIcon icon={PersonStanding} />
           <div className="row-main">
@@ -105,14 +131,16 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
 
       <div className="section-head">
         <h2 className="section-title">This week</h2>
-        <button className="link" onClick={onPlan} style={{ display: "inline-flex", alignItems: "center", color: "var(--accent)" }}>
+        <button className="link" onClick={onPlan} style={{ display: "inline-flex", alignItems: "center" }}>
           Plan <ChevronRight size={16} strokeWidth={STROKE} />
         </button>
       </div>
       <div className="card">
+        <WeekStrip slots={week.slots} day={day} />
         <div className="stats">
           <div className="stat"><div className="v">{fmtKm(week.km)}<small>km</small></div><div className="l">Running</div></div>
-          <div className="stat"><div className="v">{week.sessions}<small>/ {week.plannedCount}</small></div><div className="l">Sessions done</div></div>
+          <div className="stat"><div className="v">{week.done}<small>/ {week.planned}</small></div><div className="l">Sessions done</div></div>
+          {week.missedRuns > 0 && <div className="stat"><div className="v">{week.missedRuns}</div><div className="l">Runs missed</div></div>}
         </div>
       </div>
     </main>

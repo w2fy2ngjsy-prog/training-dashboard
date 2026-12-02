@@ -17,6 +17,10 @@ import { Plan } from "./screens/Plan";
 import { PostRunSheet } from "./screens/PostRunSheet";
 import { SettingsSheet } from "./screens/SettingsSheet";
 import { Today } from "./screens/Today";
+import { AwaySheet } from "./screens/plan/AwaySheet";
+import { GoalSheet } from "./screens/plan/GoalSheet";
+import { TemplateDaySheet } from "./screens/plan/TemplateDaySheet";
+import { ExerciseSheet } from "./screens/progress/ExerciseSheet";
 
 function SheetHost() {
   const s = sheetStore.use();
@@ -30,6 +34,10 @@ function SheetHost() {
     case "weight": return <WeightSheet key={s.id ?? "new"} id={s.id} />;
     case "mobilityEntry": return <MobilityEntrySheet id={s.id} />;
     case "postrun": return <PostRunSheet long={s.long} evening={s.evening} />;
+    case "goal": return <GoalSheet key={s.id ?? "new"} id={s.id} />;
+    case "templateDay": return <TemplateDaySheet day={s.day} />;
+    case "away": return <AwaySheet key={s.id ?? "new"} id={s.id} />;
+    case "exercise": return <ExerciseSheet name={s.name} />;
   }
 }
 

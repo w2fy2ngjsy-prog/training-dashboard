@@ -111,6 +111,8 @@ export interface Meta {
   lastBackupAt?: number;
   /** Post-run stretches pinned to Today for this evening. */
   eveningStretch?: { date: string; long: boolean };
+  /** Guardrail banner id → day it was dismissed. */
+  dismissed?: Record<string, string>;
 }
 
 export interface DB {

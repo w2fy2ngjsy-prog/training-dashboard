@@ -332,3 +332,53 @@ button.card:active { background: var(--surface-2); }
 /* ── Evening card ────────────────────────────────────────── */
 .evening { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
 .session-head .row-title, .session-head .row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Charts ──────────────────────────────────────────────── */
+.chart { position: relative; width: 100%; touch-action: pan-y; -webkit-user-select: none; user-select: none; padding-top: 26px; }
+.chart svg { display: block; overflow: visible; }
+.chart-label { font-size: 11px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.chart-tip {
+  position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-size: 13px; color: var(--text-2); background: var(--surface-3); border-radius: 8px; padding: 3px 8px;
+}
+.chart-tip strong { color: var(--text); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s4); margin-top: var(--s2); font-size: 12px; color: var(--text-2); }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.graph-card { margin-bottom: var(--s3); }
+.card + .graph-card, .graph-card + .card { margin-top: 0; }
+.graph-title { font-size: 17px; font-weight: 600; }
+.graph-empty { margin: var(--s3) 0 0; font-size: 15px; color: var(--text-2); }
+.startnow { display: flex; align-items: flex-start; gap: var(--s3); margin: var(--s3) 0 var(--s1); }
+.startnow .delta .v { color: var(--text-2); }
+.startnow .delta.good .v { color: var(--accent); }
+
+/* ── Banners ─────────────────────────────────────────────── */
+.banner { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3) var(--s3) var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); margin-bottom: var(--s3); border-left: 3px solid var(--text-3); }
+.banner.caution { border-left-color: rgba(255, 90, 79, 0.5); }
+.banner.warn { border-left-color: var(--danger); }
+.banner.info { border-left-color: var(--accent); }
+.banner-title { font-size: 15px; font-weight: 600; }
+.banner-body { font-size: 14px; color: var(--text-2); margin-top: 2px; }
+.banner .icon-btn { width: 32px; height: 32px; background: transparent; flex: none; margin-top: -4px; }
+
+/* ── Week strip ──────────────────────────────────────────── */
+.week-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; margin-bottom: var(--s4); }
+.ws-day { font-size: 11px; font-weight: 600; color: var(--text-3); margin-bottom: 6px; }
+.ws-day.today { color: var(--accent); }
+.ws-dots { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 26px; }
+.ws-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--surface-3); color: var(--text-3); }
+.ws-dot.done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ws-dot.missed { border-style: dashed; border-color: var(--text-3); }
+.ws-dot.today { border-color: var(--accent); color: var(--accent); }
+.ws-dot.rest { width: 6px; height: 6px; border: 0; background: var(--surface-3); margin-top: 8px; }
+
+.seg-top { margin-bottom: var(--s4); }
+.range { display: flex; justify-content: flex-end; gap: 2px; margin: var(--s3) 0; }
+.range button { height: 30px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.range button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
+.hbar { height: 4px; border-radius: 2px; background: var(--accent); margin-top: 6px; opacity: 0.8; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+.status-done { color: var(--accent); display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; }
+.status-missed { color: var(--text-3); font-size: 14px; font-weight: 500; }
+.sheet-body .card { background: var(--surface-2); }
+.sheet-body .chart-tip { background: var(--bg); }

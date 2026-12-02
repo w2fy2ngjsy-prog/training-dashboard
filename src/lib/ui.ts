@@ -36,7 +36,11 @@ export type SheetState =
   | { kind: "surf"; id?: string }
   | { kind: "weight"; id?: string }
   | { kind: "mobilityEntry"; id: string }
-  | { kind: "postrun"; long: boolean; evening?: boolean };
+  | { kind: "postrun"; long: boolean; evening?: boolean }
+  | { kind: "goal"; id?: string }
+  | { kind: "templateDay"; day: number }
+  | { kind: "away"; id?: string }
+  | { kind: "exercise"; name: string };
 
 export const sheetStore = createStore<SheetState>(null);
 export const openSheet = (s: SheetState) => sheetStore.set(s);

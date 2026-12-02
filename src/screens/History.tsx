@@ -1,5 +1,7 @@
 import { History as HistoryIcon } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
+import { Segmented } from "../components/form";
+import { Progress } from "./progress/Progress";
 import { ActivityCard } from "../components/ActivityCard";
 import { TypeIcon } from "../components/icons";
 import { fmtMonth } from "../lib/date";
@@ -36,6 +38,7 @@ export function openLog(l: Log) {
 export function History({ onLog }: { onLog: () => void }) {
   const logs = useDB((d) => d.logs);
   const [filter, setFilter] = useState<LogType | "all">("all");
+  const [view, setView] = useState<"feed" | "progress">("feed");
 
   const groups = useMemo(() => {
     const list = logs
@@ -56,6 +59,11 @@ export function History({ onLog }: { onLog: () => void }) {
         <h1 className="title">History</h1>
       </header>
 
+      <div className="seg-top">
+        <Segmented value={view} onChange={setView} options={[{ value: "feed", label: "Feed" }, { value: "progress", label: "Progress" }]} />
+      </div>
+
+      {view === "progress" ? <Progress /> : <>
       <div className="chips" role="toolbar" aria-label="Filter">
         {FILTERS.map((f) => (
           <button key={f.key} className="chip" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
@@ -82,6 +90,7 @@ export function History({ onLog }: { onLog: () => void }) {
           </Fragment>
         ))
       )}
+      </>}
     </main>
   );
 }
