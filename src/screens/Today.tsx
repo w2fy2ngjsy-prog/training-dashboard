@@ -12,8 +12,36 @@ import { useDB } from "../lib/store";
 import { openSheet, toast } from "../lib/ui";
 import { openLogger } from "./LogSheet";
 import { logPostRun } from "./PostRunSheet";
+import { HeartPulse } from "lucide-react";
+import { findLog, ROUTINE_ITEMS, setTicks, streak, type Routine } from "../lib/mobility";
+import type { Log } from "../types";
 
-export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: () => void }) {
+function MobilityRow({ routine, logs, day, onOpen, extra }: { routine: Routine; logs: Log[]; day: string; onOpen: () => void; extra?: string }) {
+  const items = ROUTINE_ITEMS[routine];
+  const n = findLog(logs, routine, day)?.itemsDone.length ?? 0;
+  const done = n === items.length;
+  return (
+    <div className="row">
+      <TypeIcon icon={routine === "daily" ? PersonStanding : HeartPulse} accent={done} />
+      <button className="row-main" style={{ textAlign: "left" }} onClick={onOpen}>
+        <div className="row-title">{routine === "daily" ? "Mobility" : "Prehab"}</div>
+        <div className="row-sub">
+          {n > 0 && !done ? `${n} of ${items.length} done` : `~${routineMinutes(items)} min`}{extra ? ` · ${extra}` : ""}
+        </div>
+      </button>
+      {done ? (
+        <span className="status-done"><Check size={16} strokeWidth={2.6} />Done</span>
+      ) : (
+        <button className="check" style={{ width: 36, height: 36 }} aria-label={`Mark ${routine} done`}
+          onClick={() => { setTicks(routine, items.map((i) => i.id), day); toast(routine === "daily" ? "Daily mobility done" : "Prehab done"); }}>
+          <Check size={18} strokeWidth={2.6} color="var(--text-3)" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Today({ onSettings, onPlan, onMobility }: { onSettings: () => void; onPlan: () => void; onMobility: (r: Routine) => void }) {
   const settings = useDB((d) => d.settings);
   const logs = useDB((d) => d.logs);
   const evening = useDB((d) => d.meta.eveningStretch);
@@ -24,6 +52,7 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
   const away = isAway(settings, day) ? settings.awayPeriods.find((p) => day >= p.start && day <= p.end) : undefined;
   const planned = plannedFor(settings, day).filter((s) => s.kind !== "rest");
   const week = useMemo(() => weekSummary(settings, logs, day, day), [settings, logs, day]);
+  const mob = useMemo(() => streak(logs, day), [logs, day]);
 
   return (
     <main className="screen">
@@ -102,6 +131,7 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
           </div>
         )}
         {planned.map((s, i) => {
+          if (s.kind === "prehab") return <MobilityRow key={i} routine="prehab" logs={logs} day={day} onOpen={() => onMobility("prehab")} extra="shins and ankles" />;
           const slot = week.slots.find((x) => x.day === day && x.session === s);
           const loggable = s.kind === "run" || s.kind === "gym" || s.kind === "surf";
           return (
@@ -110,7 +140,6 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
               <div className="row-main">
                 <div className="row-title">{s.label}</div>
                 {s.optional && <div className="row-sub">Optional · or surf / rest</div>}
-                {s.kind === "prehab" && <div className="row-sub">Shins and ankles · ~6 min</div>}
               </div>
               {slot?.status === "done" ? (
                 <span className="status-done"><Check size={16} strokeWidth={2.6} />Done</span>
@@ -120,13 +149,8 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
             </div>
           );
         })}
-        <div className="row">
-          <TypeIcon icon={PersonStanding} />
-          <div className="row-main">
-            <div className="row-title">Mobility</div>
-            <div className="row-sub">10–15 min</div>
-          </div>
-        </div>
+        <MobilityRow routine="daily" logs={logs} day={day} onOpen={() => onMobility("daily")}
+          extra={mob.current > 0 ? `${mob.current}-day streak` : undefined} />
       </div>
 
       <div className="section-head">

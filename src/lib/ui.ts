@@ -74,3 +74,6 @@ export function toast(msg: string) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastStore.set(null), 2200);
 }
+
+// ── Mobility tab: which routine is shown ─────────────────────
+export const mobilityTabStore = createStore<"daily" | "prehab">("daily");

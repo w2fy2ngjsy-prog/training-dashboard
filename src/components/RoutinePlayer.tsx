@@ -1,17 +1,21 @@
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Check, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RoutineItem } from "../data/routines";
 import { beep } from "../lib/beep";
 import { STROKE } from "./icons";
 
-interface Step { item: RoutineItem; side?: "Left" | "Right"; last: boolean }
+interface Step { item: RoutineItem; side?: "Left" | "Right"; set?: number; last: boolean }
 
+/** Each item → sets × sides steps. `last` marks the step that completes the item. */
 const expand = (items: RoutineItem[]): Step[] =>
-  items.flatMap((item): Step[] =>
-    item.sides
-      ? [{ item, side: "Left" as const, last: false }, { item, side: "Right" as const, last: true }]
-      : [{ item, last: true }],
-  );
+  items.flatMap((item): Step[] => {
+    const sets = item.reps ? 1 : item.sets ?? 1;
+    const sides: (Step["side"])[] = item.sides && !item.reps ? ["Left", "Right"] : [undefined];
+    const out: Step[] = [];
+    for (let s = 1; s <= sets; s++) for (const side of sides) out.push({ item, side, set: sets > 1 ? s : undefined, last: false });
+    out[out.length - 1].last = true;
+    return out;
+  });
 
 const fmt = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -19,9 +23,9 @@ const fmt = (ms: number) => {
 };
 
 /**
- * Runs a list of timed holds back-to-back. Per-side items run Left then Right.
- * Calls onComplete with every item id when the last hold finishes, or onEnd with
- * the ids completed so far if the user stops early.
+ * Runs a list of holds back-to-back. Timed items count down and auto-advance;
+ * rep items wait for "Done". Calls onComplete with every item id at the end,
+ * or onEnd with the ids completed so far if the user stops early.
  */
 export function RoutinePlayer({ items, onComplete, onEnd }: {
   items: RoutineItem[];
@@ -35,6 +39,7 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
   const endsAt = useRef(Date.now() + remaining);
   const done = useRef(new Set<string>());
   const step = steps[i];
+  const isReps = !!step.item.reps;
 
   const goTo = useCallback((n: number, keepRunning = true) => {
     const ms = steps[n].item.sec * 1000;
@@ -44,60 +49,63 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
     setRunning(keepRunning);
   }, [steps]);
 
-  // Timer loop
+  const advance = useCallback((withBeep: boolean) => {
+    if (step.last) done.current.add(step.item.id);
+    if (i + 1 >= steps.length) {
+      if (withBeep) beep(1046, 400);
+      onComplete([...done.current]);
+    } else {
+      if (withBeep) beep();
+      goTo(i + 1);
+    }
+  }, [step, i, steps.length, goTo, onComplete]);
+
   useEffect(() => {
-    if (!running) return;
+    if (!running || isReps) return;
     endsAt.current = Date.now() + remaining;
     const t = setInterval(() => {
       const left = endsAt.current - Date.now();
       if (left > 0) { setRemaining(left); return; }
       clearInterval(t);
-      if (step.last) done.current.add(step.item.id);
-      if (i + 1 >= steps.length) {
-        beep(1046, 400);
-        onComplete(items.map((x) => x.id));
-      } else {
-        beep();
-        goTo(i + 1);
-      }
+      advance(true);
     }, 200);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, i]);
 
-  // Keep the screen on while the routine runs (where supported).
   useEffect(() => {
     let lock: WakeLockSentinel | undefined;
     navigator.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
     return () => { lock?.release().catch(() => {}); };
   }, []);
 
-  const skip = () => {
-    if (step.last) done.current.add(step.item.id);
-    if (i + 1 >= steps.length) onComplete([...done.current]);
-    else goTo(i + 1, running);
-  };
-
-  const pct = 100 - (remaining / (step.item.sec * 1000)) * 100;
+  const pct = isReps ? 0 : 100 - (remaining / (step.item.sec * 1000)) * 100;
+  const tags = [step.set && `Set ${step.set} of ${step.item.sets}`, step.side && `${step.side} side`].filter(Boolean).join(" · ");
 
   return (
     <div className="player">
       <div className="player-step">{i + 1} of {steps.length}</div>
       <div className="player-name">{step.item.name}</div>
       <p className="player-cue">{step.item.cue}</p>
-      {step.side && <span className="player-side">{step.side} side</span>}
-      <div className="player-time num">{fmt(remaining)}</div>
-      <div className="progress" style={{ maxWidth: 280, margin: "0 auto" }}>
+      {tags && <span className="player-side">{tags}</span>}
+      <div className="player-time num">{isReps ? step.item.reps : fmt(remaining)}</div>
+      <div className="progress" style={{ maxWidth: 280, margin: "0 auto", visibility: isReps ? "hidden" : "visible" }}>
         <div style={{ width: `${pct}%`, transition: "width 200ms linear" }} />
       </div>
       <div className="player-controls">
         <button className="icon-btn" onClick={() => goTo(Math.max(0, i - 1), running)} aria-label="Previous" disabled={i === 0}>
           <SkipBack size={22} strokeWidth={STROKE} />
         </button>
-        <button className="player-play" onClick={() => setRunning((r) => !r)} aria-label={running ? "Pause" : "Resume"}>
-          {running ? <Pause size={30} strokeWidth={STROKE} /> : <Play size={30} strokeWidth={STROKE} />}
-        </button>
-        <button className="icon-btn" onClick={skip} aria-label="Next">
+        {isReps ? (
+          <button className="player-play" onClick={() => advance(false)} aria-label="Done">
+            <Check size={32} strokeWidth={2.6} />
+          </button>
+        ) : (
+          <button className="player-play" onClick={() => setRunning((r) => !r)} aria-label={running ? "Pause" : "Resume"}>
+            {running ? <Pause size={30} strokeWidth={STROKE} /> : <Play size={30} strokeWidth={STROKE} />}
+          </button>
+        )}
+        <button className="icon-btn" onClick={() => advance(false)} aria-label="Next">
           <SkipForward size={22} strokeWidth={STROKE} />
         </button>
       </div>

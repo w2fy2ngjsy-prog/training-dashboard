@@ -1,13 +1,13 @@
 import { DeleteButton } from "../../components/form";
 import { Sheet } from "../../components/Sheet";
-import { POST_RUN, LEGS_UP } from "../../data/routines";
+import { DAILY, LEGS_UP, POST_RUN, PREHAB } from "../../data/routines";
 import { fmtDayFull } from "../../lib/date";
 import { deleteLog } from "../../lib/logs";
 import { useDB } from "../../lib/store";
 import { closeSheet, toast } from "../../lib/ui";
 import type { MobilityLog } from "../../types";
 
-const NAMES = Object.fromEntries([...POST_RUN, LEGS_UP].map((i) => [i.id, i.name]));
+const NAMES = Object.fromEntries([...POST_RUN, LEGS_UP, ...DAILY, ...PREHAB].map((i) => [i.id, i.name]));
 const TITLE = { daily: "Mobility", prehab: "Prehab", postrun: "Post-run stretches" } as const;
 
 export function MobilityEntrySheet({ id }: { id: string }) {

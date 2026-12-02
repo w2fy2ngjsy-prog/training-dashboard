@@ -3,7 +3,7 @@ import { useState } from "react";
 import { STROKE } from "./components/icons";
 import { TabBar, type TabKey } from "./components/TabBar";
 import { planTitle } from "./lib/gym";
-import { draftStore, gymOpenStore, openSheet, sheetStore, toastStore } from "./lib/ui";
+import { draftStore, gymOpenStore, mobilityTabStore, openSheet, sheetStore, toastStore } from "./lib/ui";
 import { MobilityEntrySheet } from "./screens/forms/MobilityEntrySheet";
 import { RunSheet } from "./screens/forms/RunSheet";
 import { SurfSheet } from "./screens/forms/SurfSheet";
@@ -56,7 +56,7 @@ export default function App() {
 
   return (
     <div className="app">
-      {tab === "today" && <Today key="today" onSettings={() => openSheet({ kind: "settings" })} onPlan={() => go("plan")} />}
+      {tab === "today" && <Today key="today" onSettings={() => openSheet({ kind: "settings" })} onPlan={() => go("plan")} onMobility={(r) => { mobilityTabStore.set(r); go("mobility"); }} />}
       {tab === "plan" && <Plan key="plan" />}
       {tab === "mobility" && <Mobility key="mobility" />}
       {tab === "history" && <History key="history" onLog={openLog} />}
