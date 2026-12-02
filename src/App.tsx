@@ -1,30 +1,76 @@
+import { ChevronUp } from "lucide-react";
 import { useState } from "react";
+import { STROKE } from "./components/icons";
 import { TabBar, type TabKey } from "./components/TabBar";
+import { planTitle } from "./lib/gym";
+import { draftStore, gymOpenStore, openSheet, sheetStore, toastStore } from "./lib/ui";
+import { MobilityEntrySheet } from "./screens/forms/MobilityEntrySheet";
+import { RunSheet } from "./screens/forms/RunSheet";
+import { SurfSheet } from "./screens/forms/SurfSheet";
+import { WeightSheet } from "./screens/forms/WeightSheet";
+import { GymPickSheet } from "./screens/gym/GymPickSheet";
+import { GymSession } from "./screens/gym/GymSession";
 import { History } from "./screens/History";
 import { LogSheet } from "./screens/LogSheet";
 import { Mobility } from "./screens/Mobility";
 import { Plan } from "./screens/Plan";
+import { PostRunSheet } from "./screens/PostRunSheet";
 import { SettingsSheet } from "./screens/SettingsSheet";
 import { Today } from "./screens/Today";
 
+function SheetHost() {
+  const s = sheetStore.use();
+  if (!s) return null;
+  switch (s.kind) {
+    case "log": return <LogSheet />;
+    case "settings": return <SettingsSheet onClose={() => sheetStore.set(null)} />;
+    case "gymPick": return <GymPickSheet />;
+    case "run": return <RunSheet key={s.id ?? "new"} id={s.id} />;
+    case "surf": return <SurfSheet key={s.id ?? "new"} id={s.id} />;
+    case "weight": return <WeightSheet key={s.id ?? "new"} id={s.id} />;
+    case "mobilityEntry": return <MobilityEntrySheet id={s.id} />;
+    case "postrun": return <PostRunSheet long={s.long} evening={s.evening} />;
+  }
+}
+
+function Toast() {
+  const msg = toastStore.use();
+  return msg ? <div className="toast" role="status" key={msg}>{msg}</div> : null;
+}
+
 export default function App() {
   const [tab, setTab] = useState<TabKey>("today");
-  const [sheet, setSheet] = useState<"log" | "settings" | null>(null);
+  const draft = draftStore.use();
+  const gymOpen = gymOpenStore.use();
 
   const go = (t: TabKey) => { setTab(t); window.scrollTo(0, 0); };
-  const openLog = () => setSheet("log");
+  const openLog = () => openSheet({ kind: "log" });
 
   return (
     <div className="app">
-      {tab === "today" && <Today key="today" onSettings={() => setSheet("settings")} onPlan={() => go("plan")} />}
+      {tab === "today" && <Today key="today" onSettings={() => openSheet({ kind: "settings" })} onPlan={() => go("plan")} />}
       {tab === "plan" && <Plan key="plan" />}
       {tab === "mobility" && <Mobility key="mobility" />}
       {tab === "history" && <History key="history" onLog={openLog} />}
 
-      <TabBar tab={tab} onTab={go} onLog={openLog} />
+      {draft && !gymOpen && (
+        <button className="resume-bar" onClick={() => gymOpenStore.set(true)}>
+          <span className="dot" />
+          <span className="row-main">
+            <span className="row-title" style={{ display: "block" }}>
+              {draft.editing ? "Editing workout" : `${draft.plan ? planTitle(draft.plan) : "Workout"} in progress`}
+            </span>
+          </span>
+          <span className="row-trail" style={{ color: "var(--accent)", fontWeight: 600 }}>
+            Resume <ChevronUp size={18} strokeWidth={STROKE} />
+          </span>
+        </button>
+      )}
 
-      {sheet === "log" && <LogSheet onClose={() => setSheet(null)} />}
-      {sheet === "settings" && <SettingsSheet onClose={() => setSheet(null)} />}
+      <TabBar tab={tab} onTab={go} onLog={openLog} />
+      {draft && gymOpen && <GymSession draft={draft} />}
+      <SheetHost />
+      <Toast />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { Log } from "../types";
 import { fmtRelative } from "../lib/date";
 import { fmtDuration, fmtKg, fmtKm, fmtMinutes, fmtPace } from "../lib/format";
 import { LOG_ICON, TypeIcon } from "./icons";
+import { planTitle } from "../lib/gym";
 
 const RUN_TITLE = { easy: "Easy run", long: "Long run", quality: "Quality run", race: "Race", tt: "Time trial" } as const;
 
@@ -25,7 +26,7 @@ function describe(log: Log): { title: string; stats: Stat[] } {
       if (log.durationSec) stats.push({ v: fmtDuration(log.durationSec), l: "Duration" });
       else if (log.exercises.length) stats.push({ v: String(log.exercises.length), l: "Exercises" });
       const name = log.split[0].toUpperCase() + log.split.slice(1);
-      return { title: log.variant === "B" ? `${name} B` : name, stats };
+      return { title: log.plan ? planTitle(log.plan) : log.variant === "B" ? `${name} B` : name, stats };
     }
     case "surf": {
       const stats: Stat[] = [];
@@ -37,15 +38,18 @@ function describe(log: Log): { title: string; stats: Stat[] } {
     case "weight":
       return { title: "Bodyweight", stats: [{ v: log.kg.toFixed(1), unit: "kg", l: "Weight" }] };
     case "mobility":
-      return { title: log.routine === "prehab" ? "Prehab" : "Mobility", stats: [{ v: String(log.itemsDone.length), l: "Exercises" }] };
+      return {
+        title: log.routine === "prehab" ? "Prehab" : log.routine === "postrun" ? "Post-run stretches" : "Mobility",
+        stats: [{ v: String(log.itemsDone.length), l: "Stretches" }],
+      };
   }
 }
 
-export function ActivityCard({ log }: { log: Log }) {
+export function ActivityCard({ log, onOpen }: { log: Log; onOpen: () => void }) {
   const { title, stats } = describe(log);
   const notes = "notes" in log ? log.notes : undefined;
   return (
-    <article className="card">
+    <button className="card" onClick={onOpen}>
       <div className="activity-head">
         <TypeIcon icon={LOG_ICON[log.type]} />
         <div className="row-main">
@@ -64,7 +68,7 @@ export function ActivityCard({ log }: { log: Log }) {
           ))}
         </div>
       )}
-      {notes && <p className="activity-notes">{notes}</p>}
-    </article>
+      {notes && <div className="activity-notes">{notes}</div>}
+    </button>
   );
 }

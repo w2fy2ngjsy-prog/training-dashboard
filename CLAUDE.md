@@ -12,7 +12,8 @@ Personal mobile-first training PWA (run / gym / surf / bodyweight / mobility). U
 3. **Same URL/origin.** Keep the repo name, Pages setup and `base` so the home-screen icon and old storage keep working.
 4. Ask before anything destructive: force-push, deleting branches, deleting files outside `src/`, changing hosting.
 5. Mobile-first: dark theme, bottom tab bar, big tap targets (≥44px), one-handed use, safe-area insets. Works **offline** (service worker, `registerType: 'autoUpdate'`, skipWaiting + clientsClaim).
-6. Token-efficient sessions: don't re-read files already read; keep explanations short.
+6. **Never tell the user to re-add the home-screen icon.** On iOS a newly added icon can get separate storage; any icon change must go through Export → re-add → Import, and only if the user asks.
+7. Token-efficient sessions: don't re-read files already read; keep explanations short.
 7. Each phase ends with `npm run build` passing, then commit, push, verify deploy, a 3-line summary, and a wait for "next".
 
 ## Design direction (follow in every phase)
@@ -42,7 +43,7 @@ Polished native fitness app in the spirit of Hevy (gym logging) and Strava (feed
 ## Stack
 Vite + React 19 + TypeScript · plain CSS with custom properties · hand-rolled SVG charts (no chart dep) · `vite-plugin-pwa` · `lucide-react` icons · no router (tab state) · Cloudflare Worker (`/worker`, `ical.js`) for calendar.
 
-Code map: `src/types.ts` (model) · `src/lib/store.ts` (load/save, schema upgrades, one-time v1 migration, `useDB` hook) · `src/lib/migrateV1.ts` · `src/lib/backup.ts` · `src/lib/date.ts` (local-day helpers) · `src/data/` (defaults, gym plans) · `src/components/` (TabBar, Sheet, ActivityCard, icons) · `src/screens/` · `src/styles.css` (all design tokens). `npm run build` = `tsc && vite build`. `useDB` selectors must return stable references (select slices, derive with `useMemo`).
+Code map: `src/types.ts` (model) · `src/lib/store.ts` (load/save, schema upgrades, one-time v1 migration, `useDB` hook) · `src/lib/migrateV1.ts` · `src/lib/backup.ts` · `src/lib/date.ts` (local-day helpers) · `src/data/` (defaults, gym plans) · `src/components/` (TabBar, Sheet, ActivityCard, icons, form controls, `RoutinePlayer` timer, Sparkline) · `src/lib/ui.ts` (sheet router, gym draft persisted at `tdv2:gymDraft`, toast) · `src/lib/logs.ts` + `src/lib/gym.ts` (save/delete, previous sets, Epley PRs) · `src/data/routines.ts` · `src/screens/` · `src/styles.css` (all design tokens). `npm run build` = `tsc && vite build`. `useDB` selectors must return stable references (select slices, derive with `useMemo`).
 
 Dates are stored as **local** `YYYY-MM-DD` strings (never `toISOString()` for dates, which is UTC). Weeks start Monday.
 
@@ -110,8 +111,14 @@ Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the 
 ## Phase checklist
 - [x] 0 Recon & plan, this file
 - [x] 1 Export button in v1 → user downloads backup → tag `v1-archive` → scaffold v2 (TS, PWA, tab bar Today·Log·Plan·Mobility·History, data layer, migration, Export/Import) → deploy → verify migrated data in History
-- [ ] 2 Logging: run, gym (last-session numbers, PRs, add exercise), surf, bodyweight; edit/delete
+- [x] 2 Logging: run, gym (last-session numbers, PRs, add exercise), surf, bodyweight; edit/delete
+  - Post-run stretch sheet after saving a run: "Post-run stretches · ~8 min" — straight-leg calf wall 45 s/side, bent-knee soleus wall 45 s/side, kneeling shin 45 s, couch stretch 45 s/side, figure-4 glute (lying) 45 s/side, legs up the wall 2 min (long runs only). One-line cue + countdown each, using the shared `RoutinePlayer` (reused by Mobility). Buttons: "Start now" (runs timers), "Tonight" (pins an "Evening stretches" card on top of Today until ticked off or the day ends), "Skip". Completing it logs a `MobilityLog` (routine `postrun`) that counts toward the mobility streak. No nagging.
 - [ ] 3 Plan: editable week template, goals + countdowns, Today screen, weekly km chart (12 wk), long-run trend, HM progress card, guardrails, missed-session logic, away periods
+  - **Progress graphs in History**: segmented control Feed | Progress. All computed live from logs (incl. imported). Each graph card: START → NOW (first value, current, change +amount and %), chart under it, tap a point for date + value. Range 1M · 3M · 6M · All. Own SVG charts, teal accent, tabular nums. < 2 points → short empty state.
+    - Running: weekly distance (bars); longest run over time with 21.1 km target line; avg pace of runs ≥ 5 km with target pace line (lower = better). Imported runs without distance excluded.
+    - Strength: list of every exercise, start → now best set (kg × reps) and % change, sorted by biggest improvement, recent PRs marked. Tap → estimated 1RM (Epley) over time with PRs highlighted + volume per session. Bodyweight chart start → now with target line.
+    - Surfing: sessions per month (bars) + hours in water per month; cumulative totals (sessions + hours) for the year and all-time; breakdown by board and by spot.
+    - All activities: sessions per month split by type (run / gym / surf / mobility).
 - [ ] 4 Mobility: daily routine (~12 min) + prehab (Tue/Thu), per-item timers, tick-off, streak, shown on Today
 - [ ] 5 Calendar Worker + Settings URL + Today/week merge (📅 badge) + offline cache
 

@@ -4,7 +4,10 @@ import { ActivityCard } from "../components/ActivityCard";
 import { TypeIcon } from "../components/icons";
 import { fmtMonth } from "../lib/date";
 import { useDB } from "../lib/store";
-import type { LogType } from "../types";
+import type { Log, LogType } from "../types";
+import { editWorkout } from "../lib/gym";
+import { openSheet, toast } from "../lib/ui";
+import { openLogger } from "./LogSheet";
 
 const FILTERS: { key: LogType | "all"; label: string }[] = [
   { key: "all", label: "All" },
@@ -14,6 +17,21 @@ const FILTERS: { key: LogType | "all"; label: string }[] = [
   { key: "weight", label: "Weight" },
   { key: "mobility", label: "Mobility" },
 ];
+
+const EMPTY: Record<LogType | "all", { text: string; action?: string }> = {
+  all: { text: "Nothing logged yet.", action: "Log activity" },
+  run: { text: "No runs yet.", action: "Log a run" },
+  gym: { text: "No workouts yet.", action: "Start a workout" },
+  surf: { text: "No surfs yet.", action: "Log a surf" },
+  weight: { text: "No weigh-ins yet.", action: "Log your weight" },
+  mobility: { text: "No mobility sessions yet. They appear here after stretching." },
+};
+
+export function openLog(l: Log) {
+  if (l.type === "gym") { if (!editWorkout(l)) toast("Finish or discard the current workout first"); }
+  else if (l.type === "mobility") openSheet({ kind: "mobilityEntry", id: l.id });
+  else openSheet({ kind: l.type, id: l.id });
+}
 
 export function History({ onLog }: { onLog: () => void }) {
   const logs = useDB((d) => d.logs);
@@ -49,14 +67,18 @@ export function History({ onLog }: { onLog: () => void }) {
       {groups.length === 0 ? (
         <div className="empty">
           <TypeIcon icon={HistoryIcon} />
-          <p>{filter === "all" ? "Nothing logged yet." : `No ${FILTERS.find((f) => f.key === filter)?.label.toLowerCase()} logged yet.`}</p>
-          <button className="btn btn-primary btn-sm" onClick={onLog}>Log activity</button>
+          <p>{EMPTY[filter].text}</p>
+          {EMPTY[filter].action && (
+            <button className="btn btn-primary btn-sm" onClick={() => (filter === "all" ? onLog() : openLogger(filter as "run"))}>
+              {EMPTY[filter].action}
+            </button>
+          )}
         </div>
       ) : (
         groups.map((g) => (
           <Fragment key={g.month}>
             <h2 className="feed-month">{fmtMonth(`${g.month}-01`)}</h2>
-            {g.items.map((l) => <ActivityCard key={l.id} log={l} />)}
+            {g.items.map((l) => <ActivityCard key={l.id} log={l} onOpen={() => openLog(l)} />)}
           </Fragment>
         ))
       )}

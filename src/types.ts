@@ -52,7 +52,7 @@ export interface WeightLog extends Base { type: "weight"; kg: number }
 
 export interface MobilityLog extends Base {
   type: "mobility";
-  routine: "daily" | "prehab";
+  routine: "daily" | "prehab" | "postrun";
   itemsDone: string[];
   complete: boolean;
 }
@@ -101,12 +101,16 @@ export interface Settings {
   awayPeriods: { id: ID; start: string; end: string; label?: string }[];
   workerUrl?: string;
   weightGoal?: { start: number; target: number };
+  /** Rest timer after a ticked set, seconds. 0 = off. */
+  restSec?: number;
 }
 
 export interface Meta {
   migratedFromV1At?: number;
   v1Counts?: Record<string, number>;
   lastBackupAt?: number;
+  /** Post-run stretches pinned to Today for this evening. */
+  eveningStretch?: { date: string; long: boolean };
 }
 
 export interface DB {

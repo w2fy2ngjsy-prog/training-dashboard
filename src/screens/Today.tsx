@@ -1,12 +1,18 @@
-import { ChevronRight, PersonStanding, Settings as Gear } from "lucide-react";
+import { Check, ChevronRight, Moon, PersonStanding, Settings as Gear } from "lucide-react";
 import { useMemo } from "react";
 import { SESSION_ICON, STROKE, TypeIcon } from "../components/icons";
 import { daysBetween, fmtDayFull, fmtDayLong, today, weekday, weekStart } from "../lib/date";
 import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
 import { useDB } from "../lib/store";
+import { postRunItems, routineMinutes } from "../data/routines";
+import { openSheet, toast } from "../lib/ui";
+import { openLogger } from "./LogSheet";
+import { unlockAudio } from "../lib/beep";
+import { logPostRun } from "./PostRunSheet";
 
 export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: () => void }) {
   const settings = useDB((d) => d.settings);
+  const evening = useDB((d) => d.meta.eveningStretch);
   const logs = useDB((d) => d.logs);
   const day = today();
 
@@ -34,6 +40,22 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
           <Gear size={20} strokeWidth={STROKE} />
         </button>
       </header>
+
+      {evening?.date === day && (
+        <div className="card evening">
+          <TypeIcon icon={Moon} accent />
+          <button className="row-main" style={{ textAlign: "left" }} onClick={() => { unlockAudio(); openSheet({ kind: "postrun", long: evening.long, evening: true }); }}>
+            <div className="row-title">Evening stretches</div>
+            <div className="row-sub">~{routineMinutes(postRunItems(evening.long))} min · tap to start</div>
+          </button>
+          <button
+            className="check" style={{ width: 36, height: 36 }} aria-label="Mark evening stretches done"
+            onClick={() => { logPostRun(postRunItems(evening.long).map((i) => i.id), true); toast("Stretches done"); }}
+          >
+            <Check size={18} strokeWidth={2.6} color="var(--text-3)" />
+          </button>
+        </div>
+      )}
 
       {goal && (
         <button className="card" style={{ width: "100%", textAlign: "left", display: "block" }} onClick={onPlan}>
@@ -67,6 +89,9 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
               <div className="row-title">{s.label}</div>
               {s.optional && <div className="row-sub">Optional · or surf / rest</div>}
             </div>
+            {(s.kind === "run" || s.kind === "gym" || s.kind === "surf") && (
+              <button className="btn btn-secondary btn-sm" onClick={() => openLogger(s.kind as "run")}>Log</button>
+            )}
           </div>
         ))}
         <div className="row">
