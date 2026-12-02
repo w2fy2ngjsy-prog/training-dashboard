@@ -16,6 +16,8 @@ Personal mobile-first training PWA (run / gym / surf / bodyweight / mobility). U
 7. Each phase ends with `npm run build` passing, then commit, push, verify deploy, a 3-line summary, and a wait for "next".
 
 ## Design direction (follow in every phase)
+**Complete visual redesign**: reuse NO styling, layout or components from v1 `App.jsx`. Only the data (migrated) and the gym plan lists (`GYM_PLANS`, `LIFT_TARGETS`) carry over.
+
 Polished native fitness app in the spirit of Hevy (gym logging) and Strava (feed/stats): borrow their ease of use, never their logos, names or brand colours. Must not look AI-generated.
 
 **Look & feel**
@@ -39,6 +41,8 @@ Polished native fitness app in the spirit of Hevy (gym logging) and Strava (feed
 
 ## Stack
 Vite + React 19 + TypeScript · plain CSS with custom properties · hand-rolled SVG charts (no chart dep) · `vite-plugin-pwa` · `lucide-react` icons · no router (tab state) · Cloudflare Worker (`/worker`, `ical.js`) for calendar.
+
+Code map: `src/types.ts` (model) · `src/lib/store.ts` (load/save, schema upgrades, one-time v1 migration, `useDB` hook) · `src/lib/migrateV1.ts` · `src/lib/backup.ts` · `src/lib/date.ts` (local-day helpers) · `src/data/` (defaults, gym plans) · `src/components/` (TabBar, Sheet, ActivityCard, icons) · `src/screens/` · `src/styles.css` (all design tokens). `npm run build` = `tsc && vite build`. `useDB` selectors must return stable references (select slices, derive with `useMemo`).
 
 Dates are stored as **local** `YYYY-MM-DD` strings (never `toISOString()` for dates, which is UTC). Weeks start Monday.
 
@@ -105,7 +109,7 @@ Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the 
 
 ## Phase checklist
 - [x] 0 Recon & plan, this file
-- [ ] 1 Export button in v1 → user downloads backup → tag `v1-archive` → scaffold v2 (TS, PWA, tab bar Today·Log·Plan·Mobility·History, data layer, migration, Export/Import) → deploy → verify migrated data in History
+- [x] 1 Export button in v1 → user downloads backup → tag `v1-archive` → scaffold v2 (TS, PWA, tab bar Today·Log·Plan·Mobility·History, data layer, migration, Export/Import) → deploy → verify migrated data in History
 - [ ] 2 Logging: run, gym (last-session numbers, PRs, add exercise), surf, bodyweight; edit/delete
 - [ ] 3 Plan: editable week template, goals + countdowns, Today screen, weekly km chart (12 wk), long-run trend, HM progress card, guardrails, missed-session logic, away periods
 - [ ] 4 Mobility: daily routine (~12 min) + prehab (Tue/Thu), per-item timers, tick-off, streak, shown on Today
