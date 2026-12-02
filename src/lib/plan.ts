@@ -7,6 +7,9 @@ export interface Slot { day: string; session: PlannedSession; status: SlotStatus
 /** Sessions that count toward planned-vs-done (mobility/prehab tracked separately). */
 const counts = (s: PlannedSession) => s.kind === "run" || s.kind === "gym" || s.kind === "surf";
 
+/** First day plan tracking applies. Missing = no limit. */
+export const planStart = (settings: Settings) => settings.planStartDate ?? "0000-01-01";
+
 export const isAway = (settings: Settings, day: string) =>
   settings.awayPeriods.some((p) => day >= p.start && day <= p.end);
 
@@ -26,7 +29,9 @@ export function plannedFor(settings: Settings, day: string): PlannedSession[] {
 export function weekSlots(settings: Settings, logs: Log[], anyDayInWeek: string, today = todayFn()): Slot[] {
   const start = weekStart(anyDayInWeek);
   const end = addDays(start, 6);
-  const inWeek = logs.filter((l) => l.date >= start && l.date <= end);
+  // Before the plan start nothing is planned, missed, or matched.
+  const from = planStart(settings) > start ? planStart(settings) : start;
+  const inWeek = logs.filter((l) => l.date >= from && l.date <= end);
   const pool = {
     run: inWeek.filter((l): l is RunLog => l.type === "run"),
     gym: inWeek.filter((l): l is GymLog => l.type === "gym"),
@@ -36,6 +41,7 @@ export function weekSlots(settings: Settings, logs: Log[], anyDayInWeek: string,
   const slots: Slot[] = [];
   for (let i = 0; i < 7; i++) {
     const day = addDays(start, i);
+    if (day < from) continue;
     for (const session of plannedFor(settings, day)) if (counts(session)) slots.push({ day, session, status: "planned" });
   }
 

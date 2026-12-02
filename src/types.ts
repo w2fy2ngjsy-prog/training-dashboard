@@ -101,6 +101,8 @@ export interface Settings {
   awayPeriods: { id: ID; start: string; end: string; label?: string }[];
   workerUrl?: string;
   weightGoal?: { start: number; target: number };
+  /** Plan tracking (planned vs done, missed, guardrails) starts here. History is unaffected. */
+  planStartDate?: string;
   /** Rest timer after a ticked set, seconds. 0 = off. */
   restSec?: number;
 }

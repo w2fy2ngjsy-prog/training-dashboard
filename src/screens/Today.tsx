@@ -7,7 +7,7 @@ import { postRunItems, routineMinutes } from "../data/routines";
 import { unlockAudio } from "../lib/beep";
 import { daysBetween, fmtDayFull, fmtDayLong, fmtDayShort, today } from "../lib/date";
 import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
-import { isAway, plannedFor, weekSummary } from "../lib/plan";
+import { isAway, planStart, plannedFor, weekSummary } from "../lib/plan";
 import { useDB } from "../lib/store";
 import { openSheet, toast } from "../lib/ui";
 import { openLogger } from "./LogSheet";
@@ -136,7 +136,7 @@ export function Today({ onSettings, onPlan }: { onSettings: () => void; onPlan: 
         </button>
       </div>
       <div className="card">
-        <WeekStrip slots={week.slots} day={day} />
+        <WeekStrip slots={week.slots} day={day} from={planStart(settings)} />
         <div className="stats">
           <div className="stat"><div className="v">{fmtKm(week.km)}<small>km</small></div><div className="l">Running</div></div>
           <div className="stat"><div className="v">{week.done}<small>/ {week.planned}</small></div><div className="l">Sessions done</div></div>

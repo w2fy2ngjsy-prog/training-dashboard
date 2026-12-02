@@ -1,7 +1,7 @@
 import type { Log, RunLog, Settings } from "../types";
 import { addDays, daysBetween, weekStart } from "./date";
 import { fmtKm, fmtPace } from "./format";
-import { runKmBetween, weekSummary } from "./plan";
+import { planStart, runKmBetween, weekSummary } from "./plan";
 
 export interface Banner { id: string; tone: "caution" | "warn" | "info"; title: string; body: string }
 
@@ -34,7 +34,9 @@ export function guardrails(settings: Settings, logs: Log[], today: string): Bann
   // 2. Weekly distance jump > ~10%.
   const thisKm = runKmBetween(logs, wk, today);
   const lastKm = runKmBetween(logs, addDays(wk, -7), addDays(wk, -1));
-  if (lastKm > 0 && thisKm > lastKm * 1.1) {
+  // No real previous week to compare against during the first 2 weeks of a plan.
+  const settled = today >= addDays(planStart(settings), 14);
+  if (settled && lastKm > 0 && thisKm > lastKm * 1.1) {
     out.push({
       id: `km-${wk}`, tone: "caution", title: `Distance up ${Math.round((thisKm / lastKm - 1) * 100)}% on last week`,
       body: `${fmtKm(thisKm)} km so far vs ${fmtKm(lastKm)} km. Build by about 10% a week to protect your shins.`,

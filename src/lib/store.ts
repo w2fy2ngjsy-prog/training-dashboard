@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from "react";
-import { defaultSettings, emptyDB, SCHEMA_VERSION } from "../data/defaults";
+import { defaultSettings, emptyDB, REBUILD_PLAN_START, SCHEMA_VERSION } from "../data/defaults";
 import type { DB, Log } from "../types";
 import { hasV1Data, migrateV1, readV1FromStorage } from "./migrateV1";
 
 export const DB_KEY = "tdv2:data";
 
 /** Schema upgrades: MIGRATIONS[n] turns version n into n+1. */
-const MIGRATIONS: Record<number, (db: DB) => DB> = {};
+const MIGRATIONS: Record<number, (db: DB) => DB> = {
+  1: (d) => ({ ...d, schemaVersion: 2, settings: { ...d.settings, planStartDate: d.settings.planStartDate ?? REBUILD_PLAN_START } }),
+};
 
 function upgrade(db: DB): DB {
   let d = db;

@@ -1,4 +1,4 @@
-import { ChevronRight, Flag, Plane, Plus } from "lucide-react";
+import { ChevronRight, Flag, Plane, Plus, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { Chart } from "../components/Chart";
 import { STROKE, TypeIcon } from "../components/icons";
@@ -6,7 +6,8 @@ import { WeekStrip } from "../components/WeekStrip";
 import { DEFAULT_WEEK } from "../data/defaults";
 import { addDays, daysBetween, fmtDayFull, fmtDayShort, parseDay, today, weekday, weekStart, WEEKDAYS_SHORT } from "../lib/date";
 import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
-import { isAway, runKmBetween, weekSummary } from "../lib/plan";
+import { isAway, planStart, runKmBetween, weekSummary } from "../lib/plan";
+import { toast } from "../lib/ui";
 import { setDB, useDB } from "../lib/store";
 import { openSheet } from "../lib/ui";
 import type { RunLog } from "../types";
@@ -76,7 +77,7 @@ export function Plan() {
 
       <h2 className="section-title">This week</h2>
       <section className="card">
-        <WeekStrip slots={week.slots} day={day} />
+        <WeekStrip slots={week.slots} day={day} from={planStart(settings)} />
         <Chart data={data.thisWeek} kind="bar" height={120} fmtY={fmtKmY} fmtX={(x) => WEEKDAYS_SHORT[weekday(x)]} />
         <div className="stats" style={{ marginTop: 12 }}>
           <div className="stat"><div className="v num">{fmtKm(week.km)}<small>km</small></div><div className="l">Running</div></div>
@@ -123,6 +124,31 @@ export function Plan() {
             </button>
           );
         })}
+      </div>
+
+      <h2 className="section-title">Plan start</h2>
+      <div className="list">
+        <div className="row plain">
+          <div className="row-main">
+            <div className="row-title">Started</div>
+            <div className="row-sub">
+              Week {Math.floor(Math.max(0, daysBetween(weekStart(planStart(settings)), day)) / 7) + 1} · missed sessions and weekly checks count from here
+            </div>
+          </div>
+          <input
+            type="date" className="input" style={{ width: 150, height: 40, fontSize: 15 }} aria-label="Plan start date"
+            value={settings.planStartDate ?? day} max={day}
+            onChange={(e) => e.target.value && setDB((d) => ({ ...d, settings: { ...d.settings, planStartDate: e.target.value } }))}
+          />
+        </div>
+        <button className="row plain" onClick={() => {
+          if (!window.confirm("Restart the plan from today? Earlier sessions stay in History but no longer count as missed.")) return;
+          setDB((d) => ({ ...d, settings: { ...d.settings, planStartDate: day } }));
+          toast("Plan restarted from today");
+        }}>
+          <RotateCcw size={18} strokeWidth={STROKE} color="var(--accent)" />
+          <div className="row-main"><div className="row-title" style={{ color: "var(--accent)" }}>Restart plan</div></div>
+        </button>
       </div>
 
       <div className="section-head">

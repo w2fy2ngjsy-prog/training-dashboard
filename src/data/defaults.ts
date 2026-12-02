@@ -1,6 +1,10 @@
 import type { DB, Settings, WeekTemplate } from "../types";
+import { today } from "../lib/date";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/** Start date given to data created before plan start dates existed (the v2 rebuild). */
+export const REBUILD_PLAN_START = "2026-12-02";
 
 export const DEFAULT_WEEK: WeekTemplate = {
   0: [{ kind: "gym", split: "push", label: "Push" }],
@@ -28,6 +32,6 @@ export const defaultSettings = (): Settings => ({
 export const emptyDB = (): DB => ({
   schemaVersion: SCHEMA_VERSION,
   logs: [],
-  settings: defaultSettings(),
+  settings: { ...defaultSettings(), planStartDate: today() },
   meta: {},
 });
