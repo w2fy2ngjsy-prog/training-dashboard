@@ -105,9 +105,6 @@ v1 gym exercise lists live in v1 `src/App.jsx` → `GYM_PLANS` (Push Day, Push D
 - ≥ 2 planned runs missed in a week → "repeat this week's long-run distance next week". Missed sessions are never rescheduled or doubled.
 - A surf with `countsAsCardio` can fill one planned easy run in planned-vs-done.
 
-## Calendar (Phase 5)
-Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the ICS (`webcal://`→`https://`), expands RRULE, handles all-day + TZ, returns next ~60 days as JSON. CORS only for the Pages origin. ICS URL is a Worker secret (`wrangler secret put ICAL_URL`), never in the repo or `wrangler.toml`. Title keywords (case-insensitive): `run`→run, `gym|push|pull|legs`→gym, `surf`→surf, `travel|away`→away mode, else general event. App caches the last result; fails quietly to the weekly template. Worker URL is entered in Settings (browser storage).
-
 ## Phase checklist
 - [x] 0 Recon & plan, this file
 - [x] 1 Export button in v1 → user downloads backup → tag `v1-archive` → scaffold v2 (TS, PWA, tab bar Today·Log·Plan·Mobility·History, data layer, migration, Export/Import) → deploy → verify migrated data in History
@@ -121,9 +118,15 @@ Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the 
     - Surfing: sessions per month (bars) + hours in water per month; cumulative totals (sessions + hours) for the year and all-time; breakdown by board and by spot.
     - All activities: sessions per month split by type (run / gym / surf / mobility).
 - [x] 4 Mobility: daily routine (~12 min) + prehab (Tue/Thu), per-item timers, tick-off, streak, shown on Today
-- [ ] 5 Calendar Worker + Settings URL + Today/week merge (📅 badge) + offline cache
+- [x] Plan start date (Plan → Plan start, Restart plan) and Body view in History → Progress
+
+The app is feature-complete for now. The calendar integration (former Phase 5) was deliberately deferred to keep the app simple; see Future.
 
 ## Future (not now)
+- **iPhone Calendar → app via Cloudflare Worker** (was Phase 5, deferred by choice). Plan, ready to pick up:
+  - Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the ICS (`webcal://`→`https://`), expands RRULE, handles all-day + TZ, returns next ~60 days as JSON. CORS only for the Pages origin. ICS URL is a Worker secret (`wrangler secret put ICAL_URL`), never in the repo or `wrangler.toml`. Title keywords (case-insensitive): `run`→run, `gym|push|pull|legs`→gym, `surf`→surf, `travel|away`→away mode, else general event. App caches the last result; fails quietly to the weekly template. Worker URL is entered in Settings (browser storage).
+  - Worker lives in `/worker` with its own `wrangler.toml` (no secrets), uses `ical.js`, time zone `Africa/Johannesburg` as a Worker var. Calendar events merge into Today and the week view with a calendar badge (a lucide icon, no emoji); `Travel`/`Away` events trigger away mode like manual away periods.
+  - Walk the user through: creating the iPhone "Training" calendar + public link, `wrangler login`, deploy, `wrangler secret put ICAL_URL`, entering the Worker URL in Settings, testing.
 - Garmin / Strava run import.
 - Optional cross-device sync (e.g. Cloudflare D1 behind the same Worker).
 - Next goal blocks after April (chaser-car run speed block, marathon build).
