@@ -1,0 +1,117 @@
+# Training App v2
+
+Personal mobile-first training PWA (run / gym / surf / bodyweight / mobility). Used almost only on an iPhone in standalone (home-screen) mode. Deployed to GitHub Pages from this **public** repo.
+
+- Live: `https://w2fy2ngjsy-prog.github.io/training-dashboard/` (Vite `base: '/training-dashboard/'`)
+- Deploy: `.github/workflows/deploy.yml` builds on push to `main` and deploys via `actions/deploy-pages`. Check with `gh run list -L 1` / `gh run watch`.
+- v1 (pre-rebuild) code is preserved at tag `v1-archive`.
+
+## Hard rules
+1. **Public repo, no personal info**: no real names, phone, email, home location, specific local place names, calendar URLs or secrets in files or commits. Commit identity is the GitHub username + GitHub `noreply` email (`git config --local`).
+2. **Never lose user data.** All data lives in the browser (localStorage) on the phone, never in the repo. Never delete or overwrite v1 keys; migrate by copying.
+3. **Same URL/origin.** Keep the repo name, Pages setup and `base` so the home-screen icon and old storage keep working.
+4. Ask before anything destructive: force-push, deleting branches, deleting files outside `src/`, changing hosting.
+5. Mobile-first: dark theme, bottom tab bar, big tap targets (≥44px), one-handed use, safe-area insets. Works **offline** (service worker, `registerType: 'autoUpdate'`, skipWaiting + clientsClaim).
+6. Token-efficient sessions: don't re-read files already read; keep explanations short.
+7. Each phase ends with `npm run build` passing, then commit, push, verify deploy, a 3-line summary, and a wait for "next".
+
+## Design direction (follow in every phase)
+Polished native fitness app in the spirit of Hevy (gym logging) and Strava (feed/stats): borrow their ease of use, never their logos, names or brand colours. Must not look AI-generated.
+
+**Look & feel**
+- True dark: background `#0B0B0C`, slightly lighter card surfaces, ONE sea-green/teal accent used sparingly, red for warnings. No gradients, glassmorphism, glows or purple.
+- iOS system font stack (`-apple-system, BlinkMacSystemFont, "SF Pro Text", …`). Big bold stat numbers with `font-variant-numeric: tabular-nums`; one large number, small grey label under it.
+- 8pt spacing grid, 12–16px radius, 1px hairline dividers instead of boxes in boxes. Flat, quiet cards.
+- `lucide-react` icons everywhere, one stroke width. **No emojis in the UI.**
+- Safe areas (`env(safe-area-inset-*)`). Bottom tab bar with icon + label; active tab in accent.
+
+**Patterns**
+- History = activity feed: card with type icon, title ("Long run", "Push B", "Surf · Fish"), date, stats row (run: Distance · Pace · Time; gym: Volume · Sets · Duration; surf: Time · Board · Rating).
+- Gym session screen: card per exercise, set table `SET | PREVIOUS | KG | REPS | ✓`. PREVIOUS = last time's set. ✓ marks done (row tints subtly green) and starts an optional rest timer bar at the bottom. "+ Add set" under each exercise. "Finish workout" → summary sheet (total volume, PRs hit). User picks one of the 5 plans when starting.
+- Forms are bottom sheets sliding up, big primary button at the bottom in thumb reach. Numeric fields use `inputmode="decimal"`.
+- Big "+" log action (tab bar centre or Today) → Run · Gym · Surf · Weight.
+- Plan/stats: this-week Mon–Sun summary bars; clean line/bar charts with no chart junk.
+- Empty states: one short helpful line + a button ("No surfs yet." + "Log a surf").
+- Boards/spots: start empty; add via a single text field + save; last-used board/spot pre-fills the next surf log.
+- Transitions 150–250 ms ease, nothing bouncy.
+
+**Avoid**: "Welcome back!" hero headers, emoji section titles, cards nested in cards, everything centred, walls of borders, lorem text, inconsistent button styles.
+
+## Stack
+Vite + React 19 + TypeScript · plain CSS with custom properties · hand-rolled SVG charts (no chart dep) · `vite-plugin-pwa` · `lucide-react` icons · no router (tab state) · Cloudflare Worker (`/worker`, `ical.js`) for calendar.
+
+Dates are stored as **local** `YYYY-MM-DD` strings (never `toISOString()` for dates, which is UTC). Weeks start Monday.
+
+## Storage & data model
+One localStorage key: `tdv2:data` → `{ schemaVersion, logs, settings, meta }`. Separate key `tdv2:calendarCache`. Migrations are keyed by `schemaVersion` and run on load. `navigator.storage.persist()` is requested on start.
+
+```ts
+type ID = string;                                  // crypto.randomUUID()
+interface Base { id: ID; date: string; createdAt: number; updatedAt: number; source?: 'v1' }
+
+interface RunLog extends Base { type: 'run'; distanceKm: number | null; durationSec: number | null;
+  runType?: 'easy'|'long'|'quality'|'race'|'tt'; rpe?: number; shinPain?: number; anklePain?: number; notes?: string }
+interface GymSet { kg: number; reps: number }
+interface GymLog extends Base { type: 'gym'; split: 'push'|'pull'|'legs'; variant?: 'A'|'B';
+  exercises: { name: string; sets: GymSet[] }[]; notes?: string }
+interface SurfLog extends Base { type: 'surf'; spot?: string; board?: string; minutes: number | null;
+  waveSize?: string; wind?: string; conditions?: string; notes?: string; rating?: number; countsAsCardio: boolean }
+interface WeightLog extends Base { type: 'weight'; kg: number }
+interface MobilityLog extends Base { type: 'mobility'; routine: 'daily'|'prehab'; itemsDone: string[]; complete: boolean }
+type Log = RunLog | GymLog | SurfLog | WeightLog | MobilityLog;
+
+interface Goal { id: ID; name: string; date: string; kind: 'time'|'distance';
+  distanceKm?: number; targetTimeSec?: number;     // kind 'time': pace derived = time / distance
+  targetDistanceKm?: number }                      // kind 'distance' (e.g. chaser-car run)
+interface PlannedSession { kind: 'gym'|'run'|'surf'|'rest'|'prehab'; split?: 'push'|'pull'|'legs';
+  runType?: RunLog['runType']; label: string; optional?: boolean }
+interface Settings {
+  goals: Goal[]; activeGoalId: ID | null;
+  weekTemplate: Record<0|1|2|3|4|5|6, PlannedSession[]>;   // 0 = Monday
+  gymPlans: Record<string, { split: 'push'|'pull'|'legs'; exercises: { name: string; sets: string; note?: string }[] }>;
+  boards: string[]; spots: string[];                       // empty by default; user adds in-app
+  awayPeriods: { id: ID; start: string; end: string; label?: string }[];
+  workerUrl?: string; weightGoal?: { start: number; target: number };
+}
+interface Meta { migratedFromV1At?: number; lastBackupAt?: number }
+```
+
+Default goals (seeded, editable): HM sub-2:00 (21.1 km, 2027-04-10, solo), a chaser-car world run (2027-05-09, distance goal), full marathon (~2027-11, placeholder).
+Default week (0=Mon): Push · Easy run + prehab · Legs · Quality run + prehab · Pull · Long run · Easy run / surf swap / rest; daily mobility.
+
+### v1 localStorage keys → v2 (copy only, v1 keys stay untouched)
+| v1 key | v1 shape | v2 |
+|---|---|---|
+| `tracker_sessions` | `[{id,date,type:'gym'\|'run'\|'surf',subtype,notes,surfHours}]` | gym → `GymLog` (split from subtype `"Push Day"`/`"Push Day B"`→variant B, merged with same-date `lift_logs`); run → `RunLog` with `distanceKm/durationSec = null`; surf → `SurfLog` with `minutes = surfHours*60`, `countsAsCardio:false`. All `source:'v1'`. |
+| `lift_logs` | `{[exerciseName]: [{id,date,weight,sets:"3",reps:"10"}]}` | Grouped by date into `GymLog.exercises` (`sets` count × `{kg: weight, reps}`); split inferred from which v1 plan contains the exercise. Creates a GymLog if no session exists that day. |
+| `weight_entries` | `[{id,date,weight}]` | `WeightLog{kg: weight}` |
+| `weight_goals` | `{start,target}` | `settings.weightGoal` |
+| `theme`, `classes`, `sleep_times`, `ticked_sessions`, `mobility_ticked` | UI state / undated ticks | Not migrated (kept in storage + raw export) |
+
+Export = JSON `{ app:'training-v2', exportedAt, data: tdv2:data, legacy: {all v1 keys raw} }`. Import validates `app`, then replaces `tdv2:data` after confirm.
+Import must also accept the **v1 backup** format made by the v1 "Export backup" button: `{ app:'training-v1', exportedAt, keys: { [localStorageKey]: rawString } }` → run it through the v1 migration.
+
+v1 gym exercise lists live in v1 `src/App.jsx` → `GYM_PLANS` (Push Day, Push Day B, Pull Day, Pull Day B, Legs Day) and `LIFT_TARGETS`; copy verbatim into `src/data/gymPlans.ts`.
+
+## Guardrails (gentle banners, never blocking)
+- Weekly run km > +10% vs previous week → caution.
+- 2 consecutive easy runs faster than 6:15/km → "keep easy days easy".
+- Shin/ankle pain ≥ 4, or pain higher than on the previous run → "back off: cut volume, swap next quality run for easy".
+- ≥ 2 planned runs missed in a week → "repeat this week's long-run distance next week". Missed sessions are never rescheduled or doubled.
+- A surf with `countsAsCardio` can fill one planned easy run in planned-vs-done.
+
+## Calendar (Phase 5)
+Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the ICS (`webcal://`→`https://`), expands RRULE, handles all-day + TZ, returns next ~60 days as JSON. CORS only for the Pages origin. ICS URL is a Worker secret (`wrangler secret put ICAL_URL`), never in the repo or `wrangler.toml`. Title keywords (case-insensitive): `run`→run, `gym|push|pull|legs`→gym, `surf`→surf, `travel|away`→away mode, else general event. App caches the last result; fails quietly to the weekly template. Worker URL is entered in Settings (browser storage).
+
+## Phase checklist
+- [x] 0 Recon & plan, this file
+- [ ] 1 Export button in v1 → user downloads backup → tag `v1-archive` → scaffold v2 (TS, PWA, tab bar Today·Log·Plan·Mobility·History, data layer, migration, Export/Import) → deploy → verify migrated data in History
+- [ ] 2 Logging: run, gym (last-session numbers, PRs, add exercise), surf, bodyweight; edit/delete
+- [ ] 3 Plan: editable week template, goals + countdowns, Today screen, weekly km chart (12 wk), long-run trend, HM progress card, guardrails, missed-session logic, away periods
+- [ ] 4 Mobility: daily routine (~12 min) + prehab (Tue/Thu), per-item timers, tick-off, streak, shown on Today
+- [ ] 5 Calendar Worker + Settings URL + Today/week merge (📅 badge) + offline cache
+
+## Future (not now)
+- Garmin / Strava run import.
+- Optional cross-device sync (e.g. Cloudflare D1 behind the same Worker).
+- Next goal blocks after April (chaser-car run speed block, marathon build).

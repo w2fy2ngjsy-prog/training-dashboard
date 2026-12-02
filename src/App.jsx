@@ -1021,8 +1021,31 @@ const TABS=[
   {key:"history", label:"History", Icon:BarChart3},
 ];
 
+// ── BACKUP (v1 safety net) ────────────────────────────────────────────────────
+const buildBackup=()=>{
+  const keys={};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);keys[k]=localStorage.getItem(k);}
+  return JSON.stringify({app:"training-v1",exportedAt:new Date().toISOString(),keys},null,2);
+};
+const backupName=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return`training-backup-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;};
+async function exportBackup(setMsg){
+  const json=buildBackup(),name=backupName();
+  try{
+    const file=new File([json],name,{type:"application/json"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});setMsg("Shared. Choose “Save to Files”.");return;}
+  }catch(e){if(e&&e.name==="AbortError"){setMsg("Cancelled.");return;}}
+  const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+  const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);setMsg("Download started.");
+}
+async function copyBackup(setMsg){
+  try{await navigator.clipboard.writeText(buildBackup());setMsg("Copied. Paste it into a note to keep it.");}
+  catch{setMsg("Copy failed.");}
+}
+
 export default function App(){
   const [tab,setTab]=useState("schedule");
+  const [backupMsg,setBackupMsg]=useState("");
   const [themeKey,setThemeKey]=useState(initialThemeKey);
   const [isTransitioning,setIsTransitioning]=useState(false);
 
@@ -1045,7 +1068,10 @@ export default function App(){
             <select value={themeKey} onChange={e=>setThemeKey(e.target.value)} style={{background:C.bg2,border:`1px solid ${C.border}`,borderRadius:999,padding:"7px 10px",color:C.textPrimary,fontSize:11,fontWeight:600,outline:"none",transition:"background-color 140ms ease,border-color 140ms ease"}}>
               {THEME_OPTIONS.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}
             </select>
+            <button onClick={()=>exportBackup(setBackupMsg)} style={{background:C.accent,border:"none",borderRadius:999,padding:"8px 14px",color:C.bg0,fontSize:12,fontWeight:700,cursor:"pointer"}}>Export backup</button>
+            <button onClick={()=>copyBackup(setBackupMsg)} style={{background:"transparent",border:`1px solid ${C.border}`,borderRadius:999,padding:"7px 12px",color:C.textSec,fontSize:11,fontWeight:600,cursor:"pointer"}}>Copy backup</button>
           </div>
+          {backupMsg&&<div style={{marginTop:8,fontSize:12,color:C.textSec}}>{backupMsg}</div>}
         </div>
       </div>
       <div style={{background:C.bg1,borderBottom:`1px solid ${C.border}`,position:"sticky",top:0,zIndex:10,transition:"background-color 140ms ease,border-color 140ms ease"}}>
