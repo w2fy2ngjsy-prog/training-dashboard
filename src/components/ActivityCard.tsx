@@ -8,7 +8,7 @@ const RUN_TITLE = { easy: "Easy run", long: "Long run", quality: "Quality run", 
 
 interface Stat { v: string; unit?: string; l: string }
 
-function describe(log: Log): { title: string; stats: Stat[] } {
+export function describe(log: Log): { title: string; stats: Stat[] } {
   switch (log.type) {
     case "run": {
       const stats: Stat[] = [];
@@ -71,4 +71,11 @@ export function ActivityCard({ log, onOpen }: { log: Log; onOpen: () => void }) 
       {notes && <div className="activity-notes">{notes}</div>}
     </button>
   );
+}
+
+/** "Long run · 14 km" style one-liner. */
+export function logLine(log: Log): string {
+  const { title, stats } = describe(log);
+  const s = stats[0];
+  return s && log.type !== "weight" ? `${title} · ${s.v}${s.unit && s.unit !== "/10" ? ` ${s.unit}` : ""}` : title;
 }

@@ -73,15 +73,37 @@ export interface Goal {
 }
 
 export interface PlannedSession {
+  /** "prehab" only appears in pre-v3 data; prehab is now automatic (see PREHAB_DAYS). */
   kind: "gym" | "run" | "surf" | "rest" | "prehab";
   split?: Split;
+  /** Gym "B" day. */
+  variant?: "A" | "B";
   runType?: RunType;
+  /** Run whose workout Garmin Coach picks. */
+  garmin?: boolean;
   label: string;
   optional?: boolean;
 }
 
 /** 0 = Monday … 6 = Sunday */
 export type WeekTemplate = Record<number, PlannedSession[]>;
+
+/** A weekly plan that applies from `from` (local day) until the next version starts. */
+export interface PlanVersion { id: ID; from: string; week: WeekTemplate }
+
+/** Running and/or gym paused. No `end` = until resumed. Mobility is never paused. */
+export interface Pause { id: ID; what: "run" | "gym" | "both"; start: string; end?: string; label?: string }
+
+/** One-off change to a single planned session in one week; the plan itself is untouched. */
+export interface PlanOverride {
+  id: ID;
+  /** Day the session was planned on. */
+  origin: string;
+  /** sessionKey + "#n" occurrence on that day. */
+  key: string;
+  action: "skip" | "move";
+  to?: string;
+}
 
 export interface GymPlan {
   split: Split;
@@ -93,12 +115,14 @@ export interface GymPlan {
 export interface Settings {
   goals: Goal[];
   activeGoalId: ID | null;
-  weekTemplate: WeekTemplate;
+  /** Sorted by `from`. Past weeks keep the version they had. */
+  planVersions: PlanVersion[];
+  overrides: PlanOverride[];
   boards: string[];
   spots: string[];
   lastBoard?: string;
   lastSpot?: string;
-  awayPeriods: { id: ID; start: string; end: string; label?: string }[];
+  pauses: Pause[];
   workerUrl?: string;
   weightGoal?: { start: number; target: number };
   /** Plan tracking (planned vs done, missed, guardrails) starts here. History is unaffected. */

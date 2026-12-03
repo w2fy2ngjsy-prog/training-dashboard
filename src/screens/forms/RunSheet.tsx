@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { DeleteButton, DurationInput, Field, Input, NumInput, ScaleInput, Segmented, TextArea } from "../../components/form";
 import { Sheet } from "../../components/Sheet";
-import { today, weekday } from "../../lib/date";
+import { today } from "../../lib/date";
+import { weekPlan } from "../../lib/plan";
 import { fmtPace } from "../../lib/format";
 import { deleteLog, newId, parseNum, saveLog } from "../../lib/logs";
 import { getDB, useDB } from "../../lib/store";
@@ -22,8 +23,9 @@ const split = (sec: number | null) => {
 };
 
 function defaultRunType(): RunType {
-  const planned = getDB().settings.weekTemplate[weekday(today())] ?? [];
-  return planned.find((p) => p.kind === "run")?.runType ?? "easy";
+  const t = today();
+  const run = weekPlan(getDB().settings, t).find((i) => i.day === t && i.session.kind === "run" && !i.skipped);
+  return run?.session.runType ?? "easy";
 }
 
 export function RunSheet({ id }: { id?: string }) {

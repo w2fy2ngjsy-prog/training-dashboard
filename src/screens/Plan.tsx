@@ -1,16 +1,17 @@
-import { ChevronRight, Flag, Plane, Plus, RotateCcw } from "lucide-react";
+import { ChevronRight, Flag, Pause, Plus, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { Chart } from "../components/Chart";
 import { STROKE, TypeIcon } from "../components/icons";
-import { WeekStrip } from "../components/WeekStrip";
-import { DEFAULT_WEEK } from "../data/defaults";
-import { addDays, daysBetween, fmtDayFull, fmtDayShort, parseDay, today, weekday, weekStart, WEEKDAYS_SHORT } from "../lib/date";
+import { PREHAB_DAYS } from "../data/defaults";
+import { addDays, daysBetween, fmtDayFull, fmtDayShort, today, weekday, weekStart, WEEKDAYS_SHORT } from "../lib/date";
 import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
-import { isAway, planStart, runKmBetween, weekSummary } from "../lib/plan";
+import { latestVersion, planStart, resumed, runKmBetween, versionFor } from "../lib/plan";
 import { toast } from "../lib/ui";
 import { setDB, useDB } from "../lib/store";
 import { openSheet } from "../lib/ui";
 import type { RunLog } from "../types";
+import { PAUSE_NAME } from "./plan/PauseSheet";
+import { WeekView } from "./plan/WeekView";
 
 const fmtKmY = (v: number) => `${fmtKm(v)} km`;
 
@@ -31,19 +32,19 @@ export function Plan() {
     const longRuns = weeks
       .map((w) => ({ x: w, y: Math.max(0, ...runs.filter((r) => r.date >= w && r.date <= addDays(w, 6)).map((r) => r.distanceKm!)) }))
       .filter((p) => p.y > 0);
-    const thisWeek = Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(wk, i);
-      return { x: d, y: +runKmBetween(logs, d, d).toFixed(1) };
-    });
     const since12 = addDays(day, -84), since6 = addDays(day, -42);
     const longest = runs.filter((r) => r.date >= since12).reduce((a, r) => Math.max(a, r.distanceKm!), 0);
     const paces = runs.filter((r) => r.date >= since6 && r.distanceKm! >= 5 && r.durationSec).map((r) => r.durationSec! / r.distanceKm!);
-    return { weekly, longRuns, thisWeek, longest, bestPace: paces.length ? Math.min(...paces) : null };
+    return { weekly, longRuns, longest, bestPace: paces.length ? Math.min(...paces) : null };
   }, [logs, day]);
 
-  const week = useMemo(() => weekSummary(settings, logs, day, day), [settings, logs, day]);
-  const away = [...settings.awayPeriods].filter((p) => p.end >= addDays(day, -30)).sort((a, b) => a.start.localeCompare(b.start));
-  const customised = JSON.stringify(settings.weekTemplate) !== JSON.stringify(DEFAULT_WEEK);
+  const current = versionFor(settings, day);
+  const latest = latestVersion(settings);
+  const pending = latest.from > day ? latest : null;
+  // Active and upcoming pauses, plus ones that ended in the last 30 days.
+  const pauses = settings.pauses
+    .filter((p) => !p.end || p.end >= addDays(day, -30))
+    .sort((a, b) => a.start.localeCompare(b.start));
 
   return (
     <main className="screen">
@@ -75,16 +76,7 @@ export function Plan() {
         </section>
       )}
 
-      <h2 className="section-title">This week</h2>
-      <section className="card">
-        <WeekStrip slots={week.slots} day={day} from={planStart(settings)} />
-        <Chart data={data.thisWeek} kind="bar" height={120} fmtY={fmtKmY} fmtX={(x) => WEEKDAYS_SHORT[weekday(x)]} />
-        <div className="stats" style={{ marginTop: 12 }}>
-          <div className="stat"><div className="v num">{fmtKm(week.km)}<small>km</small></div><div className="l">Running</div></div>
-          <div className="stat"><div className="v num">{week.done}<small>/ {week.planned}</small></div><div className="l">Sessions</div></div>
-          <div className="stat"><div className="v num">{week.missedRuns}</div><div className="l">Runs missed</div></div>
-        </div>
-      </section>
+      <WeekView today={day} />
 
       <h2 className="section-title">Running</h2>
       <section className="card graph-card">
@@ -152,24 +144,18 @@ export function Plan() {
       </div>
 
       <div className="section-head">
-        <h2 className="section-title">Weekly template</h2>
-        {customised && (
-          <button className="link" onClick={() => window.confirm("Reset the weekly template to the default?") && setDB((d) => ({ ...d, settings: { ...d.settings, weekTemplate: DEFAULT_WEEK } }))}>
-            Reset
-          </button>
-        )}
+        <h2 className="section-title">Weekly plan</h2>
+        <button className="link" onClick={() => openSheet({ kind: "planEdit" })}>Edit</button>
       </div>
       <div className="list">
         {WEEKDAYS_SHORT.map((label, i) => {
-          const items = settings.weekTemplate[i] ?? [];
+          const items = (current.week[i] ?? []).filter((s) => s.kind !== "prehab");
           return (
-            <button className={`week-row${weekday(day) === i ? " is-today" : ""}`} key={label} onClick={() => openSheet({ kind: "templateDay", day: i })} style={{ width: "100%", textAlign: "left" }}>
+            <button className={`week-row${weekday(day) === i ? " is-today" : ""}`} key={label} onClick={() => openSheet({ kind: "planEdit", day: i })} style={{ width: "100%", textAlign: "left" }}>
               <div className="week-day">{label}</div>
               <div className="week-items" style={{ display: "flex", alignItems: "center" }}>
                 <span style={{ flex: 1 }}>
-                  {items.length === 0 ? <span className="opt">Rest</span> : items.map((s, j) => (
-                    <span key={j} className={s.optional ? "opt" : undefined}>{j > 0 && " + "}{s.label}{s.optional && " (optional)"}</span>
-                  ))}
+                  {items.length === 0 ? <span className="opt">Rest</span> : items.map((s) => s.label).join(" + ")}
                 </span>
                 <ChevronRight size={18} strokeWidth={STROKE} color="var(--text-3)" />
               </div>
@@ -177,30 +163,44 @@ export function Plan() {
           );
         })}
       </div>
-      <p className="row-sub" style={{ margin: "12px 4px 0" }}>Plus 10–15 min mobility every day. Garmin Coach sets the actual run workouts.</p>
+      <p className="row-sub" style={{ margin: "12px 4px 0" }}>
+        {pending ? `A new plan starts ${fmtDayShort(pending.from)}. ` : ""}
+        Mobility every day, prehab {PREHAB_DAYS.map((i) => WEEKDAYS_SHORT[i]).join(" + ")}. Garmin Coach sets the run workouts.
+      </p>
 
-      <div className="section-head">
-        <h2 className="section-title">Away</h2>
-        <button className="link" onClick={() => openSheet({ kind: "away" })} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <Plus size={16} strokeWidth={STROKE} /> Add
+      <h2 className="section-title">Pause</h2>
+      <div className="list">
+        {pauses.map((p) => {
+          const active = p.start <= day && (!p.end || p.end >= day);
+          const ended = !!p.end && p.end < day;
+          return (
+            <div className="row" key={p.id} style={ended ? { opacity: 0.6 } : undefined}>
+              <TypeIcon icon={Pause} accent={active} />
+              <button className="row-main" style={{ textAlign: "left" }} onClick={() => openSheet({ kind: "pause", id: p.id })}>
+                <div className="row-title">{PAUSE_NAME[p.what]}{p.label ? ` · ${p.label}` : ""}</div>
+                <div className="row-sub">
+                  {ended ? "Ended · " : active ? "Paused · " : "Planned · "}
+                  {p.end ? `${fmtDayShort(p.start)} – ${fmtDayShort(p.end)}` : `from ${fmtDayShort(p.start)} until you resume`}
+                </div>
+              </button>
+              {active && (
+                <button className="btn btn-secondary btn-sm" onClick={() => {
+                  setDB((d) => ({ ...d, settings: resumed(d.settings, [p.id], day) }));
+                  toast(`${PAUSE_NAME[p.what]} resumed`);
+                }}>Resume</button>
+              )}
+            </div>
+          );
+        })}
+        <button className="row" onClick={() => openSheet({ kind: "pause" })}>
+          <TypeIcon icon={Pause} />
+          <div className="row-main">
+            <div className="row-title">Pause running or gym</div>
+            <div className="row-sub">Injury, travel or a break. Mobility carries on.</div>
+          </div>
+          <ChevronRight size={18} strokeWidth={STROKE} color="var(--text-3)" />
         </button>
       </div>
-      {away.length === 0 ? (
-        <div className="card"><p className="graph-empty" style={{ margin: 0 }}>No trips planned. While away, gym sessions are hidden and only runs and mobility are planned.</p></div>
-      ) : (
-        <div className="list">
-          {away.map((p) => (
-            <button className="row" key={p.id} onClick={() => openSheet({ kind: "away", id: p.id })}>
-              <TypeIcon icon={Plane} accent={isAway(settings, day) && day >= p.start && day <= p.end} />
-              <div className="row-main">
-                <div className="row-title">{p.label || "Away"}</div>
-                <div className="row-sub">{fmtDayShort(p.start)} – {fmtDayShort(p.end)}{parseDay(p.end).getFullYear() !== parseDay(day).getFullYear() ? ` ${parseDay(p.end).getFullYear()}` : ""} · {daysBetween(p.start, p.end) + 1} days</div>
-              </div>
-              <ChevronRight size={18} strokeWidth={STROKE} color="var(--text-3)" />
-            </button>
-          ))}
-        </div>
-      )}
     </main>
   );
 }

@@ -43,12 +43,12 @@ Polished native fitness app in the spirit of Hevy (gym logging) and Strava (feed
 ## Stack
 Vite + React 19 + TypeScript · plain CSS with custom properties · hand-rolled SVG charts (no chart dep) · `vite-plugin-pwa` · `lucide-react` icons · no router (tab state) · Cloudflare Worker (`/worker`, `ical.js`) for calendar.
 
-Code map: `src/types.ts` (model) · `src/lib/store.ts` (load/save, schema upgrades, one-time v1 migration, `useDB` hook) · `src/lib/migrateV1.ts` · `src/lib/backup.ts` · `src/lib/date.ts` (local-day helpers) · `src/data/` (defaults, gym plans) · `src/components/` (TabBar, Sheet, ActivityCard, icons, form controls, `RoutinePlayer` timer, Sparkline) · `src/lib/ui.ts` (sheet router, gym draft persisted at `tdv2:gymDraft`, toast) · `src/lib/logs.ts` + `src/lib/gym.ts` (save/delete, previous sets, Epley PRs) · `src/data/routines.ts` · `src/lib/plan.ts` (week slots: same-day match, then nearest same-kind log in the week; cardio surf fills an easy run; away days drop gym) · `src/lib/guardrails.ts` · `src/lib/progress.ts` + `src/components/Chart.tsx` (SVG line/bar/stacked, tap to inspect) · `GraphCard` START → NOW compares complete weeks/months only · `src/lib/mobility.ts` (one MobilityLog per routine per day holds the ticks; streak = days with daily or post-run completed; today not done yet doesn't break it) · `settings.planStartDate` (schema v2): plan tracking ignores days before it; +10% km check waits 2 weeks; History/Progress unaffected · `src/screens/` · `src/styles.css` (all design tokens). `npm run build` = `tsc && vite build`. `useDB` selectors must return stable references (select slices, derive with `useMemo`).
+Code map: `src/types.ts` (model) · `src/lib/store.ts` (load/save, schema upgrades, one-time v1 migration, `useDB` hook) · `src/lib/migrateV1.ts` · `src/lib/backup.ts` · `src/lib/date.ts` (local-day helpers) · `src/data/` (defaults, gym plans) · `src/components/` (TabBar, Sheet, ActivityCard, icons, form controls, `RoutinePlayer` timer, Sparkline) · `src/lib/ui.ts` (sheet router, gym draft persisted at `tdv2:gymDraft`, toast) · `src/lib/logs.ts` + `src/lib/gym.ts` (save/delete, previous sets, Epley PRs) · `src/data/routines.ts` · `src/lib/plan.ts` (dated plan versions, one-off move/skip overrides, pauses; week slots: same-day match, then nearest same-kind log in the week; cardio surf fills an easy/unlabelled run; paused/skipped slots are never planned or missed; logs on paused days are bonus) · `src/screens/plan/` (WeekView ‹ › week browser, PlanEditSheet, PauseSheet, SessionSheet) · `src/lib/guardrails.ts` · `src/lib/progress.ts` + `src/components/Chart.tsx` (SVG line/bar/stacked, tap to inspect) · `GraphCard` START → NOW compares complete weeks/months only · `src/lib/mobility.ts` (one MobilityLog per routine per day holds the ticks; streak = days with daily or post-run completed; today not done yet doesn't break it) · `settings.planStartDate` (schema v2): plan tracking ignores days before it; +10% km check waits 2 weeks; History/Progress unaffected · `src/screens/` · `src/styles.css` (all design tokens). `npm run build` = `tsc && vite build`. `useDB` selectors must return stable references (select slices, derive with `useMemo`).
 
 Dates are stored as **local** `YYYY-MM-DD` strings (never `toISOString()` for dates, which is UTC). Weeks start Monday.
 
 ## Storage & data model
-One localStorage key: `tdv2:data` → `{ schemaVersion, logs, settings, meta }`. Separate key `tdv2:calendarCache`. Migrations are keyed by `schemaVersion` and run on load. `navigator.storage.persist()` is requested on start.
+One localStorage key: `tdv2:data` → `{ schemaVersion, logs, settings, meta }` (schema v3). On a schema upgrade the raw pre-upgrade string is copied once to `tdv2:data:pre-v<N>`. Separate key `tdv2:calendarCache` (future). Migrations are keyed by `schemaVersion` and run on load. `navigator.storage.persist()` is requested on start.
 
 ```ts
 type ID = string;                                  // crypto.randomUUID()
@@ -68,21 +68,23 @@ type Log = RunLog | GymLog | SurfLog | WeightLog | MobilityLog;
 interface Goal { id: ID; name: string; date: string; kind: 'time'|'distance';
   distanceKm?: number; targetTimeSec?: number;     // kind 'time': pace derived = time / distance
   targetDistanceKm?: number }                      // kind 'distance' (e.g. chaser-car run)
-interface PlannedSession { kind: 'gym'|'run'|'surf'|'rest'|'prehab'; split?: 'push'|'pull'|'legs';
-  runType?: RunLog['runType']; label: string; optional?: boolean }
+interface PlannedSession { kind: 'gym'|'run'|'surf'|'rest'; split?: 'push'|'pull'|'legs'; variant?: 'A'|'B';
+  runType?: 'easy'|'quality'|'long'; garmin?: boolean; label: string; optional?: boolean }   // prehab only in pre-v3 data
+interface PlanVersion { id: ID; from: string; week: Record<0..6, PlannedSession[]> }      // in force from `from` until the next one
+interface Pause { id: ID; what: 'run'|'gym'|'both'; start: string; end?: string; label?: string }  // no end = until resumed
+interface PlanOverride { id: ID; origin: string; key: string; action: 'skip'|'move'; to?: string } // one week only
 interface Settings {
   goals: Goal[]; activeGoalId: ID | null;
-  weekTemplate: Record<0|1|2|3|4|5|6, PlannedSession[]>;   // 0 = Monday
+  planVersions: PlanVersion[]; overrides: PlanOverride[]; pauses: Pause[];   // week index 0 = Monday
   gymPlans: Record<string, { split: 'push'|'pull'|'legs'; exercises: { name: string; sets: string; note?: string }[] }>;
   boards: string[]; spots: string[];                       // empty by default; user adds in-app
-  awayPeriods: { id: ID; start: string; end: string; label?: string }[];
   workerUrl?: string; weightGoal?: { start: number; target: number };
 }
 interface Meta { migratedFromV1At?: number; lastBackupAt?: number }
 ```
 
-Default goals (seeded, editable): HM sub-2:00 (21.1 km, 2027-04-10, solo), a chaser-car world run (2027-05-09, distance goal), full marathon (~2027-11, placeholder).
-Default week (0=Mon): Push · Easy run + prehab · Legs · Quality run + prehab · Pull · Long run · Easy run / surf swap / rest; daily mobility.
+Default goals (seeded, editable): HM 1:55 (21.1 km, 5:27/km, 2027-03-25, Garmin Coach plan), a chaser-car world run (2027-05-09, distance goal), full marathon (~2027-11, placeholder).
+Default week (0=Mon, matches Garmin Coach, in force from 2026-11-30): Legs · Run · Push · Long run · Pull · Run · Run. Mobility daily and prehab Tue + Thu are automatic (`PREHAB_DAYS`), never part of the plan. Plan edits apply "This week" (from today; earlier days keep their plan) or "From next week"; past weeks never change. v2→v3 migration: old template kept as the version before 2026-11-30, away periods → gym pauses, HM goal → 1:55 / 2027-03-25.
 
 ### v1 localStorage keys → v2 (copy only, v1 keys stay untouched)
 | v1 key | v1 shape | v2 |
@@ -104,6 +106,7 @@ v1 gym exercise lists live in v1 `src/App.jsx` → `GYM_PLANS` (Push Day, Push D
 - Shin/ankle pain ≥ 4, or pain higher than on the previous run → "back off: cut volume, swap next quality run for easy".
 - ≥ 2 planned runs missed in a week → "repeat this week's long-run distance next week". Missed sessions are never rescheduled or doubled.
 - A surf with `countsAsCardio` can fill one planned easy run in planned-vs-done.
+- All running guardrails are off while running is paused. After a running pause of 7+ days the +10% check waits 2 weeks (like after the plan start).
 
 ## Phase checklist
 - [x] 0 Recon & plan, this file
@@ -119,13 +122,14 @@ v1 gym exercise lists live in v1 `src/App.jsx` → `GYM_PLANS` (Push Day, Push D
     - All activities: sessions per month split by type (run / gym / surf / mobility).
 - [x] 4 Mobility: daily routine (~12 min) + prehab (Tue/Thu), per-item timers, tick-off, streak, shown on Today
 - [x] Plan start date (Plan → Plan start, Restart plan) and Body view in History → Progress
+- [x] HM goal 1:55 / 25 Mar 2027 · editable weekly plan with dated versions · one-off Move to… / Skip this week · Pause running/gym/both (replaces away periods) · week browser in Plan (‹ ›, swipe, Week X of Y), Today strip opens Plan on that day
 
 The app is feature-complete for now. The calendar integration (former Phase 5) was deliberately deferred to keep the app simple; see Future.
 
 ## Future (not now)
 - **iPhone Calendar → app via Cloudflare Worker** (was Phase 5, deferred by choice). Plan, ready to pick up:
-  - Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the ICS (`webcal://`→`https://`), expands RRULE, handles all-day + TZ, returns next ~60 days as JSON. CORS only for the Pages origin. ICS URL is a Worker secret (`wrangler secret put ICAL_URL`), never in the repo or `wrangler.toml`. Title keywords (case-insensitive): `run`→run, `gym|push|pull|legs`→gym, `surf`→surf, `travel|away`→away mode, else general event. App caches the last result; fails quietly to the weekly template. Worker URL is entered in Settings (browser storage).
-  - Worker lives in `/worker` with its own `wrangler.toml` (no secrets), uses `ical.js`, time zone `Africa/Johannesburg` as a Worker var. Calendar events merge into Today and the week view with a calendar badge (a lucide icon, no emoji); `Travel`/`Away` events trigger away mode like manual away periods.
+  - Public iCloud "Training" calendar → Cloudflare Worker (`/worker`) fetches the ICS (`webcal://`→`https://`), expands RRULE, handles all-day + TZ, returns next ~60 days as JSON. CORS only for the Pages origin. ICS URL is a Worker secret (`wrangler secret put ICAL_URL`), never in the repo or `wrangler.toml`. Title keywords (case-insensitive): `run`→run, `gym|push|pull|legs`→gym, `surf`→surf, `travel|away`→gym pause, else general event. App caches the last result; fails quietly to the weekly template. Worker URL is entered in Settings (browser storage).
+  - Worker lives in `/worker` with its own `wrangler.toml` (no secrets), uses `ical.js`, time zone `Africa/Johannesburg` as a Worker var. Calendar events merge into Today and the week view with a calendar badge (a lucide icon, no emoji); `Travel`/`Away` events pause gym like a manual pause.
   - Walk the user through: creating the iPhone "Training" calendar + public link, `wrangler login`, deploy, `wrangler secret put ICAL_URL`, entering the Worker URL in Settings, testing.
 - Garmin / Strava run import.
 - Optional cross-device sync (e.g. Cloudflare D1 behind the same Worker).

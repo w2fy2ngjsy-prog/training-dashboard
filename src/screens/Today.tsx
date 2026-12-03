@@ -1,14 +1,14 @@
-import { Check, ChevronRight, Moon, PersonStanding, Plane, Settings as Gear } from "lucide-react";
+import { Check, ChevronRight, Moon, Pause, PersonStanding, Settings as Gear } from "lucide-react";
 import { useMemo } from "react";
 import { Banners } from "../components/Banners";
 import { SESSION_ICON, STROKE, TypeIcon } from "../components/icons";
 import { WeekStrip } from "../components/WeekStrip";
 import { postRunItems, routineMinutes } from "../data/routines";
 import { unlockAudio } from "../lib/beep";
-import { daysBetween, fmtDayFull, fmtDayLong, fmtDayShort, today } from "../lib/date";
+import { daysBetween, fmtDayFull, fmtDayLong, fmtDayShort, today, weekday, weekStart, WEEKDAYS_SHORT } from "../lib/date";
 import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
-import { isAway, planStart, plannedFor, weekSummary } from "../lib/plan";
-import { useDB } from "../lib/store";
+import { isPrehabDay, pauseFor, planStart, resumed, weekPlan, weekSummary } from "../lib/plan";
+import { setDB, useDB } from "../lib/store";
 import { openSheet, toast } from "../lib/ui";
 import { openLogger } from "./LogSheet";
 import { logPostRun } from "./PostRunSheet";
@@ -41,7 +41,7 @@ function MobilityRow({ routine, logs, day, onOpen, extra }: { routine: Routine; 
   );
 }
 
-export function Today({ onSettings, onPlan, onMobility }: { onSettings: () => void; onPlan: () => void; onMobility: (r: Routine) => void }) {
+export function Today({ onSettings, onPlan, onPlanDay, onMobility }: { onSettings: () => void; onPlan: () => void; onPlanDay: (day: string) => void; onMobility: (r: Routine) => void }) {
   const settings = useDB((d) => d.settings);
   const logs = useDB((d) => d.logs);
   const evening = useDB((d) => d.meta.eveningStretch);
@@ -49,9 +49,14 @@ export function Today({ onSettings, onPlan, onMobility }: { onSettings: () => vo
 
   const goal = settings.goals.find((g) => g.id === settings.activeGoalId) ?? settings.goals[0];
   const daysLeft = goal ? Math.max(0, daysBetween(day, goal.date)) : 0;
-  const away = isAway(settings, day) ? settings.awayPeriods.find((p) => day >= p.start && day <= p.end) : undefined;
-  const planned = plannedFor(settings, day).filter((s) => s.kind !== "rest");
+  const runPause = pauseFor(settings, "run", day);
+  const gymPause = pauseFor(settings, "gym", day);
+  const paused = runPause && gymPause ? "Running and gym" : runPause ? "Running" : gymPause ? "Gym" : null;
+  const ends = [runPause, gymPause].filter((p) => !!p).map((p) => p.end);
+  const pauseUntil = ends.every(Boolean) ? ends.sort().at(-1) : undefined;
   const week = useMemo(() => weekSummary(settings, logs, day, day), [settings, logs, day]);
+  // Today's sessions after one-off moves; paused ones are hidden, skipped ones stay visible (muted).
+  const planned = useMemo(() => weekPlan(settings, day).filter((i) => i.day === day && !i.paused && i.session.kind !== "rest"), [settings, day]);
   const mob = useMemo(() => streak(logs, day), [logs, day]);
 
   return (
@@ -82,13 +87,17 @@ export function Today({ onSettings, onPlan, onMobility }: { onSettings: () => vo
         </div>
       )}
 
-      {away && (
+      {paused && (
         <div className="card evening">
-          <TypeIcon icon={Plane} accent />
+          <TypeIcon icon={Pause} accent />
           <div className="row-main">
-            <div className="row-title">Away mode{away.label ? ` · ${away.label}` : ""}</div>
-            <div className="row-sub">Runs and mobility only, until {fmtDayShort(away.end)}</div>
+            <div className="row-title">{paused} paused</div>
+            <div className="row-sub">{pauseUntil ? `Until ${fmtDayShort(pauseUntil)}` : "Until you resume"} · mobility carries on</div>
           </div>
+          <button className="btn btn-secondary btn-sm" onClick={() => {
+            setDB((d) => ({ ...d, settings: resumed(d.settings, [runPause?.id, gymPause?.id].filter((x): x is string => !!x), day) }));
+            toast(`${paused} resumed`);
+          }}>Resume</button>
         </div>
       )}
 
@@ -124,31 +133,33 @@ export function Today({ onSettings, onPlan, onMobility }: { onSettings: () => vo
 
       <h2 className="section-title">Planned</h2>
       <div className="list">
-        {planned.length === 0 && (
+        {planned.length === 0 && !isPrehabDay(day) && (
           <div className="row">
             <TypeIcon icon={Moon} />
             <div className="row-main"><div className="row-title">Rest day</div></div>
           </div>
         )}
-        {planned.map((s, i) => {
-          if (s.kind === "prehab") return <MobilityRow key={i} routine="prehab" logs={logs} day={day} onOpen={() => onMobility("prehab")} extra="shins and ankles" />;
-          const slot = week.slots.find((x) => x.day === day && x.session === s);
+        {planned.map((it) => {
+          const s = it.session;
+          const slot = week.slots.find((x) => x.id === it.id);
           const loggable = s.kind === "run" || s.kind === "gym" || s.kind === "surf";
+          const sub = it.skipped ? "Skipped this week" : it.movedFrom ? `Moved from ${WEEKDAYS_SHORT[weekday(it.movedFrom)]}` : s.optional ? "Optional · or surf / rest" : "";
           return (
-            <div className="row" key={i}>
-              <TypeIcon icon={SESSION_ICON[s.kind]} accent={s.kind === "run"} />
-              <div className="row-main">
+            <div className="row" key={it.id} style={it.skipped ? { opacity: 0.6 } : undefined}>
+              <TypeIcon icon={SESSION_ICON[s.kind]} accent={s.kind === "run" && !it.skipped} />
+              <button className="row-main" style={{ textAlign: "left" }} onClick={() => openSheet({ kind: "session", day, id: it.id })}>
                 <div className="row-title">{s.label}</div>
-                {s.optional && <div className="row-sub">Optional · or surf / rest</div>}
-              </div>
+                {sub && <div className="row-sub">{sub}</div>}
+              </button>
               {slot?.status === "done" ? (
                 <span className="status-done"><Check size={16} strokeWidth={2.6} />Done</span>
-              ) : loggable ? (
+              ) : loggable && !it.skipped ? (
                 <button className="btn btn-secondary btn-sm" onClick={() => openLogger(s.kind as "run")}>Log it</button>
               ) : null}
             </div>
           );
         })}
+        {isPrehabDay(day) && <MobilityRow routine="prehab" logs={logs} day={day} onOpen={() => onMobility("prehab")} extra="shins and ankles" />}
         <MobilityRow routine="daily" logs={logs} day={day} onOpen={() => onMobility("daily")}
           extra={mob.current > 0 ? `${mob.current}-day streak` : undefined} />
       </div>
@@ -160,11 +171,14 @@ export function Today({ onSettings, onPlan, onMobility }: { onSettings: () => vo
         </button>
       </div>
       <div className="card">
-        <WeekStrip slots={week.slots} day={day} from={planStart(settings)} />
+        <WeekStrip slots={week.slots} week={weekStart(day)} today={day} from={planStart(settings)} onDay={onPlanDay} />
         <div className="stats">
           <div className="stat"><div className="v">{fmtKm(week.km)}<small>km</small></div><div className="l">Running</div></div>
           <div className="stat"><div className="v">{week.done}<small>/ {week.planned}</small></div><div className="l">Sessions done</div></div>
           {week.missedRuns > 0 && <div className="stat"><div className="v">{week.missedRuns}</div><div className="l">Runs missed</div></div>}
+          {week.bonus.filter((l) => l.date >= planStart(settings)).length > 0 && (
+            <div className="stat"><div className="v">+{week.bonus.filter((l) => l.date >= planStart(settings)).length}</div><div className="l">Bonus</div></div>
+          )}
         </div>
       </div>
     </main>

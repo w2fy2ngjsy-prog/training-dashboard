@@ -2,8 +2,9 @@ import { ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { STROKE } from "./components/icons";
 import { TabBar, type TabKey } from "./components/TabBar";
+import { weekStart } from "./lib/date";
 import { planTitle } from "./lib/gym";
-import { draftStore, gymOpenStore, mobilityTabStore, openSheet, sheetStore, toastStore } from "./lib/ui";
+import { draftStore, gymOpenStore, mobilityTabStore, openSheet, planWeekStore, sheetStore, toastStore } from "./lib/ui";
 import { MobilityEntrySheet } from "./screens/forms/MobilityEntrySheet";
 import { RunSheet } from "./screens/forms/RunSheet";
 import { SurfSheet } from "./screens/forms/SurfSheet";
@@ -17,9 +18,10 @@ import { Plan } from "./screens/Plan";
 import { PostRunSheet } from "./screens/PostRunSheet";
 import { SettingsSheet } from "./screens/SettingsSheet";
 import { Today } from "./screens/Today";
-import { AwaySheet } from "./screens/plan/AwaySheet";
 import { GoalSheet } from "./screens/plan/GoalSheet";
-import { TemplateDaySheet } from "./screens/plan/TemplateDaySheet";
+import { PauseSheet } from "./screens/plan/PauseSheet";
+import { PlanEditSheet } from "./screens/plan/PlanEditSheet";
+import { SessionSheet } from "./screens/plan/SessionSheet";
 import { ExerciseSheet } from "./screens/progress/ExerciseSheet";
 
 function SheetHost() {
@@ -35,8 +37,9 @@ function SheetHost() {
     case "mobilityEntry": return <MobilityEntrySheet id={s.id} />;
     case "postrun": return <PostRunSheet long={s.long} evening={s.evening} />;
     case "goal": return <GoalSheet key={s.id ?? "new"} id={s.id} />;
-    case "templateDay": return <TemplateDaySheet day={s.day} />;
-    case "away": return <AwaySheet key={s.id ?? "new"} id={s.id} />;
+    case "planEdit": return <PlanEditSheet day={s.day} />;
+    case "pause": return <PauseSheet key={s.id ?? "new"} id={s.id} />;
+    case "session": return <SessionSheet day={s.day} id={s.id} />;
     case "exercise": return <ExerciseSheet name={s.name} />;
   }
 }
@@ -51,12 +54,13 @@ export default function App() {
   const draft = draftStore.use();
   const gymOpen = gymOpenStore.use();
 
-  const go = (t: TabKey) => { setTab(t); window.scrollTo(0, 0); };
+  const go = (t: TabKey) => { if (t === "plan") planWeekStore.set(null); setTab(t); window.scrollTo(0, 0); };
+  const goWeek = (day: string) => { planWeekStore.set({ week: weekStart(day), day }); setTab("plan"); window.scrollTo(0, 0); };
   const openLog = () => openSheet({ kind: "log" });
 
   return (
     <div className="app">
-      {tab === "today" && <Today key="today" onSettings={() => openSheet({ kind: "settings" })} onPlan={() => go("plan")} onMobility={(r) => { mobilityTabStore.set(r); go("mobility"); }} />}
+      {tab === "today" && <Today key="today" onSettings={() => openSheet({ kind: "settings" })} onPlan={() => go("plan")} onPlanDay={goWeek} onMobility={(r) => { mobilityTabStore.set(r); go("mobility"); }} />}
       {tab === "plan" && <Plan key="plan" />}
       {tab === "mobility" && <Mobility key="mobility" />}
       {tab === "history" && <History key="history" onLog={openLog} />}

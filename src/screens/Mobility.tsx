@@ -4,6 +4,7 @@ import { Segmented } from "../components/form";
 import { STROKE } from "../components/icons";
 import { RoutinePlayer } from "../components/RoutinePlayer";
 import { Sheet } from "../components/Sheet";
+import { PREHAB_DAYS } from "../data/defaults";
 import { routineMinutes, type RoutineItem } from "../data/routines";
 import { unlockAudio } from "../lib/beep";
 import { addDays, today, weekStart, WEEKDAYS_SHORT } from "../lib/date";
@@ -16,7 +17,6 @@ const dur = (i: RoutineItem) =>
 
 export function Mobility() {
   const logs = useDB((d) => d.logs);
-  const template = useDB((d) => d.settings.weekTemplate);
   const routine = mobilityTabStore.use();
   const [playing, setPlaying] = useState<RoutineItem[] | null>(null);
   const day = today();
@@ -25,7 +25,7 @@ export function Mobility() {
   const log = findLog(logs, routine, day);
   const ticked = new Set(log?.itemsDone ?? []);
   const s = useMemo(() => streak(logs, day), [logs, day]);
-  const prehabDays = WEEKDAYS_SHORT.filter((_, i) => (template[i] ?? []).some((x) => x.kind === "prehab"));
+  const prehabDays = PREHAB_DAYS.map((i) => WEEKDAYS_SHORT[i]);
   const wk = weekStart(day);
 
   const toggle = (id: string) => {

@@ -1,7 +1,7 @@
 import type { Log, RunLog, Settings } from "../types";
 import { addDays, daysBetween, weekStart } from "./date";
 import { fmtKm, fmtPace } from "./format";
-import { planStart, runKmBetween, weekSummary } from "./plan";
+import { isPaused, planStart, runKmBetween, runRampBack, weekSummary } from "./plan";
 
 export interface Banner { id: string; tone: "caution" | "warn" | "info"; title: string; body: string }
 
@@ -10,6 +10,8 @@ const EASY_LIMIT = 375; // 6:15 /km
 /** Gentle training-load nudges. Never blocking; each can be dismissed for the day. */
 export function guardrails(settings: Settings, logs: Log[], today: string): Banner[] {
   const out: Banner[] = [];
+  // All current guardrails are about running; none apply while running is paused.
+  if (isPaused(settings, "run", today)) return out;
   const wk = weekStart(today);
   const runs = logs
     .filter((l): l is RunLog => l.type === "run")
@@ -34,8 +36,9 @@ export function guardrails(settings: Settings, logs: Log[], today: string): Bann
   // 2. Weekly distance jump > ~10%.
   const thisKm = runKmBetween(logs, wk, today);
   const lastKm = runKmBetween(logs, addDays(wk, -7), addDays(wk, -1));
-  // No real previous week to compare against during the first 2 weeks of a plan.
-  const settled = today >= addDays(planStart(settings), 14);
+  // No real previous week to compare against during the first 2 weeks of a plan,
+  // or of coming back from a running pause of a week or more.
+  const settled = today >= addDays(planStart(settings), 14) && !runRampBack(settings, today);
   if (settled && lastKm > 0 && thisKm > lastKm * 1.1) {
     out.push({
       id: `km-${wk}`, tone: "caution", title: `Distance up ${Math.round((thisKm / lastKm - 1) * 100)}% on last week`,
