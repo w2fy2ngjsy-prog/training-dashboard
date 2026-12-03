@@ -1,7 +1,7 @@
 import { Check, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RoutineItem } from "../data/routines";
-import { beep } from "../lib/beep";
+import { play, soundOn } from "../lib/sound";
 import { STROKE } from "./icons";
 
 interface Step { item: RoutineItem; side?: "Left" | "Right"; set?: number; last: boolean }
@@ -38,24 +38,27 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
   const [remaining, setRemaining] = useState(steps[0].item.sec * 1000);
   const endsAt = useRef(Date.now() + remaining);
   const done = useRef(new Set<string>());
+  const lastTick = useRef("");
   const step = steps[i];
   const isReps = !!step.item.reps;
 
   const goTo = useCallback((n: number, keepRunning = true) => {
     const ms = steps[n].item.sec * 1000;
     setI(n);
+    lastTick.current = "";
     setRemaining(ms);
     endsAt.current = Date.now() + ms;
     setRunning(keepRunning);
   }, [steps]);
 
-  const advance = useCallback((withBeep: boolean) => {
+  /** `timed`: the hold's countdown ran out (vs a tap on Done / Next). */
+  const advance = useCallback((timed: boolean) => {
     if (step.last) done.current.add(step.item.id);
     if (i + 1 >= steps.length) {
-      if (withBeep) beep(1046, 400);
+      if (soundOn("stretch")) play("complete");
       onComplete([...done.current]);
     } else {
-      if (withBeep) beep();
+      if (timed && soundOn("stretch")) play("ding");
       goTo(i + 1);
     }
   }, [step, i, steps.length, goTo, onComplete]);
@@ -65,6 +68,12 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
     endsAt.current = Date.now() + remaining;
     const t = setInterval(() => {
       const left = endsAt.current - Date.now();
+      // 3-2-1 count-in before the end of holds long enough to need one.
+      const sec = Math.ceil(left / 1000);
+      if (sec >= 1 && sec <= 3 && step.item.sec > 5 && lastTick.current !== `${i}:${sec}`) {
+        lastTick.current = `${i}:${sec}`;
+        if (soundOn("stretch")) play("tick");
+      }
       if (left > 0) { setRemaining(left); return; }
       clearInterval(t);
       advance(true);

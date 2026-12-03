@@ -6,7 +6,7 @@ import { today } from "../lib/date";
 import { newId, saveLog } from "../lib/logs";
 import { setDB } from "../lib/store";
 import { closeSheet, toast } from "../lib/ui";
-import { unlockAudio } from "../lib/beep";
+import { unlockAudio } from "../lib/sound";
 
 export function logPostRun(itemsDone: string[], complete: boolean) {
   const now = Date.now();

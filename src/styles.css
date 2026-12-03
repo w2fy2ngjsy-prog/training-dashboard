@@ -424,3 +424,12 @@ button.card:active { background: var(--surface-2); }
 .plan-day .week-row + .week-row::before { display: none; }
 .sheet-body .list .type-icon, .plan-day-edit .chip { background: var(--surface-3); }
 .plan-day-edit .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+/* ── Rest over ───────────────────────────────────────────── */
+.rest-bar.over { border-top-color: var(--accent); }
+.rest-bar.over::before { content: ""; position: absolute; inset: 0; background: var(--accent-tint); pointer-events: none; }
+.rest-bar.over .rest-time { color: var(--accent); }
+.rest-bar.over .rest-inner { position: relative; }
+.rest-flash { position: fixed; inset: 0; z-index: 60; background: var(--accent); pointer-events: none; opacity: 0; animation: rest-flash 900ms var(--ease) forwards; }
+@keyframes rest-flash { 0% { opacity: 0; } 12% { opacity: 0.35; } 30% { opacity: 0.08; } 45% { opacity: 0.3; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rest-flash { animation-duration: 900ms !important; } }

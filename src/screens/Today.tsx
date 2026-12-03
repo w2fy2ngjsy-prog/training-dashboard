@@ -4,7 +4,7 @@ import { Banners } from "../components/Banners";
 import { SESSION_ICON, STROKE, TypeIcon } from "../components/icons";
 import { WeekStrip } from "../components/WeekStrip";
 import { postRunItems, routineMinutes } from "../data/routines";
-import { unlockAudio } from "../lib/beep";
+import { unlockAudio } from "../lib/sound";
 import { daysBetween, fmtDayFull, fmtDayLong, fmtDayShort, today, weekday, weekStart, WEEKDAYS_SHORT } from "../lib/date";
 import { fmtDuration, fmtKm, fmtPace } from "../lib/format";
 import { isPrehabDay, pauseFor, planStart, resumed, weekPlan, weekSummary } from "../lib/plan";

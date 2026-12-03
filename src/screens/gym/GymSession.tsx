@@ -1,8 +1,8 @@
 import { Check, ChevronDown, Minus, Plus, Timer, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { STROKE } from "../../components/icons";
 import { GYM_PLANS, LIFT_TARGETS } from "../../data/gymPlans";
-import { beep, unlockAudio } from "../../lib/beep";
+import { play, soundOn, unlockAudio } from "../../lib/sound";
 import { fmtDayFull } from "../../lib/date";
 import { fmtDuration, fmtKg } from "../../lib/format";
 import { planTitle, setsFor } from "../../lib/gym";
@@ -40,7 +40,8 @@ function useNow(active: boolean) {
 export function GymSession({ draft }: { draft: GymDraft }) {
   const logs = useDB((d) => d.logs);
   const restSec = useDB((d) => d.settings.restSec ?? 90);
-  const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
+  const [rest, setRest] = useState<{ endsAt: number; total: number; over?: boolean } | null>(null);
+  const [flash, setFlash] = useState(0);
   const [adding, setAdding] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const now = useNow(true);
@@ -66,10 +67,30 @@ export function GymSession({ draft }: { draft: GymDraft }) {
   const vol = doneSets.reduce((a, s) => a + s.kg * s.reps, 0);
   const elapsed = draft.editing ? draft.durationSec ?? 0 : Math.max(0, Math.round((now - draft.startedAt) / 1000));
 
-  // Rest timer tick
-  const restLeft = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
+  // Rest timer: own fast clock so the 3-2-1 ticks and the end land on time.
+  const [restNow, setRestNow] = useState(Date.now());
+  const running = !!rest && !rest.over;
   useEffect(() => {
-    if (rest && restLeft === 0) { beep(1046, 300); setRest(null); }
+    if (!running) return;
+    const t = setInterval(() => setRestNow(Date.now()), 200);
+    return () => clearInterval(t);
+  }, [running]);
+  const restLeft = rest && !rest.over ? Math.max(0, Math.ceil((rest.endsAt - restNow) / 1000)) : 0;
+  const lastTick = useRef(0);
+  useEffect(() => {
+    if (!rest || rest.over) return;
+    if (restLeft >= 1 && restLeft <= 3 && lastTick.current !== restLeft && rest.total > 5) {
+      if (soundOn("rest")) play("tick");
+    }
+    lastTick.current = restLeft;
+    if (restLeft === 0) {
+      if (soundOn("rest")) play("restOver");
+      if (soundOn("flash")) setFlash((f) => f + 1);
+      const over = { ...rest, over: true };
+      setRest(over);
+      // Keep the green "Rest over" bar up briefly, unless a new rest has started.
+      setTimeout(() => setRest((r) => (r === over ? null : r)), 4000);
+    }
   }, [rest, restLeft]);
 
   const toggleDone = (ei: number, si: number) => {
@@ -81,7 +102,7 @@ export function GymSession({ draft }: { draft: GymDraft }) {
     const filled = toSet(s, ph);
     if (!filled) return toast("Enter reps first");
     updEx(ei, (sets) => sets.map((x, i) => (i === si ? { kg: String(filled.kg), reps: String(filled.reps), done: true } : x)));
-    if (restSec && !draft.editing) setRest({ endsAt: Date.now() + restSec * 1000, total: restSec });
+    if (restSec && !draft.editing) { lastTick.current = 0; setRestNow(Date.now()); setRest({ endsAt: Date.now() + restSec * 1000, total: restSec }); }
   };
 
   const cycleRest = () => {
@@ -187,15 +208,25 @@ export function GymSession({ draft }: { draft: GymDraft }) {
         <button className="btn btn-block btn-danger-text" style={{ marginTop: 8 }} onClick={discard}>{draft.editing ? "Discard changes" : "Discard workout"}</button>
       </div>
 
+      {flash > 0 && <div key={flash} className="rest-flash" aria-hidden onAnimationEnd={() => setFlash(0)} />}
       {rest && (
-        <div className="rest-bar">
-          <div className="rest-track" style={{ width: `${(1 - restLeft / rest.total) * 100}%` }} />
+        <div className={`rest-bar${rest.over ? " over" : ""}`} role={rest.over ? "status" : undefined}>
+          <div className="rest-track" style={{ width: rest.over ? "100%" : `${(1 - restLeft / rest.total) * 100}%` }} />
           <div className="rest-inner">
-            <div><div className="row-sub" style={{ marginTop: 0 }}>Rest</div><div className="rest-time num">{fmtRest(restLeft)}</div></div>
-            <div style={{ flex: 1 }} />
-            <button className="btn btn-secondary btn-sm num" onClick={() => setRest((r) => r && { ...r, endsAt: r.endsAt - 15000 })}>−15</button>
-            <button className="btn btn-secondary btn-sm num" onClick={() => setRest((r) => r && { endsAt: r.endsAt + 15000, total: r.total + 15 })}>+15</button>
-            <button className="btn btn-primary btn-sm" onClick={() => setRest(null)}>Skip</button>
+            {rest.over ? (
+              <>
+                <div style={{ flex: 1 }}><div className="row-sub" style={{ marginTop: 0 }}>Rest over</div><div className="rest-time">Next set</div></div>
+                <button className="btn btn-primary btn-sm" onClick={() => setRest(null)}>OK</button>
+              </>
+            ) : (
+              <>
+                <div><div className="row-sub" style={{ marginTop: 0 }}>Rest</div><div className="rest-time num">{fmtRest(restLeft)}</div></div>
+                <div style={{ flex: 1 }} />
+                <button className="btn btn-secondary btn-sm num" onClick={() => setRest((r) => r && { ...r, endsAt: r.endsAt - 15000 })}>−15</button>
+                <button className="btn btn-secondary btn-sm num" onClick={() => setRest((r) => r && { endsAt: r.endsAt + 15000, total: r.total + 15 })}>+15</button>
+                <button className="btn btn-primary btn-sm" onClick={() => setRest(null)}>Skip</button>
+              </>
+            )}
           </div>
         </div>
       )}

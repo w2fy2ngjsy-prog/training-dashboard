@@ -129,6 +129,8 @@ export interface Settings {
   planStartDate?: string;
   /** Rest timer after a ticked set, seconds. 0 = off. */
   restSec?: number;
+  /** Settings → Sounds. Missing = on. */
+  sounds?: { stretch?: boolean; rest?: boolean; flash?: boolean };
 }
 
 export interface Meta {

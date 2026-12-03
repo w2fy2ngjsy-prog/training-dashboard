@@ -6,7 +6,7 @@ import { RoutinePlayer } from "../components/RoutinePlayer";
 import { Sheet } from "../components/Sheet";
 import { PREHAB_DAYS } from "../data/defaults";
 import { routineMinutes, type RoutineItem } from "../data/routines";
-import { unlockAudio } from "../lib/beep";
+import { unlockAudio } from "../lib/sound";
 import { addDays, today, weekStart, WEEKDAYS_SHORT } from "../lib/date";
 import { findLog, ROUTINE_ITEMS, setTicks, streak, type Routine } from "../lib/mobility";
 import { useDB } from "../lib/store";

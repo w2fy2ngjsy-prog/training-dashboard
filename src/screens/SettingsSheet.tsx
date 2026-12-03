@@ -5,6 +5,7 @@ import { STROKE, TypeIcon } from "../components/icons";
 import { exportBackup, planImport } from "../lib/backup";
 import { setDB, useDB } from "../lib/store";
 import { parseNum } from "../lib/logs";
+import { Toggle } from "../components/form";
 
 type Msg = { kind: "ok" | "err" | "info"; text: string } | null;
 
@@ -28,6 +29,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
     });
   };
   const [msg, setMsg] = useState<Msg>(null);
+  const sounds = useDB((d) => d.settings.sounds);
+  const setSound = (k: "stretch" | "rest" | "flash", v: boolean) =>
+    setDB((d) => ({ ...d, settings: { ...d.settings, sounds: { ...d.settings.sounds, [k]: v } } }));
 
   const onExport = async () => setMsg({ kind: "info", text: await exportBackup() });
 
@@ -67,6 +71,16 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       </div>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
       {msg && <div className={`notice ${msg.kind === "info" ? "" : msg.kind}`}>{msg.text}</div>}
+
+      <h3 className="eyebrow" style={{ margin: "24px 4px 8px" }}>Sounds</h3>
+      <div style={{ display: "grid", gap: 8 }}>
+        <Toggle label="Stretch timer sounds" sub="3-2-1 tick, ding after each hold, chime at the end"
+          checked={sounds?.stretch !== false} onChange={(v) => setSound("stretch", v)} />
+        <Toggle label="Rest timer sound" sub="3-2-1 tick and a “rest over” sound"
+          checked={sounds?.rest !== false} onChange={(v) => setSound("rest", v)} />
+        <Toggle label="Flash screen when rest ends" checked={sounds?.flash !== false} onChange={(v) => setSound("flash", v)} />
+      </div>
+      <p className="row-sub" style={{ margin: "8px 4px 0" }}>Plays with the silent switch on (iOS 17+). The app has to be open on screen.</p>
 
       <h3 className="eyebrow" style={{ margin: "24px 4px 8px" }}>Body</h3>
       <div className="list">
