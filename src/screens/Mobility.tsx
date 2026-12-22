@@ -1,23 +1,32 @@
-import { Check, Flame, Play } from "lucide-react";
+import { Check, Flame, Play, Ruler } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Segmented } from "../components/form";
-import { STROKE } from "../components/icons";
+import { STROKE, TypeIcon } from "../components/icons";
 import { RoutinePlayer } from "../components/RoutinePlayer";
 import { Sheet } from "../components/Sheet";
 import { PREHAB_DAYS } from "../data/defaults";
 import { routineMinutes, type RoutineItem } from "../data/routines";
 import { unlockAudio } from "../lib/sound";
-import { addDays, today, weekStart, WEEKDAYS_SHORT } from "../lib/date";
-import { findLog, ROUTINE_ITEMS, setTicks, streak, type Routine } from "../lib/mobility";
-import { useDB } from "../lib/store";
-import { mobilityTabStore, toast } from "../lib/ui";
+import { addDays, fmtDayShort, today, weekStart, WEEKDAYS_SHORT } from "../lib/date";
+import { findLog, flexCheck, longRunOn, ROUTINE_ITEMS, ROUTINE_NAME, setTicks, splitsDays, streak, type Routine } from "../lib/mobility";
+import { setDB, useDB } from "../lib/store";
+import { mobilityTabStore, openSheet, toast } from "../lib/ui";
 
 const dur = (i: RoutineItem) =>
-  i.reps ?? `${i.sets ? `${i.sets} × ` : ""}${i.sec >= 60 ? `${i.sec / 60} min` : `${i.sec} s`}${i.sides ? "/side" : ""}`;
+  i.reps ?? (i.phases ? `${i.sets} × ${i.phases.map((p) => p.sec).join("+")} s${i.sides ? "/leg" : ""}` : `${i.sets ? `${i.sets} × ` : ""}${i.sec >= 60 ? `${i.sec / 60} min` : `${i.sec} s`}${i.sides ? "/side" : ""}`);
 
 export function Mobility() {
   const logs = useDB((d) => d.logs);
   const routine = mobilityTabStore.use();
+  const settings = useDB((d) => d.settings);
+  const sDays = splitsDays(settings);
+  const longRun = routine === "splits" && longRunOn(settings, logs, today());
+  const flex = useMemo(() => flexCheck(logs, today()), [logs]);
+  const toggleDay = (i: number) => setDB((d) => {
+    const cur = splitsDays(d.settings);
+    const next = cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i].sort();
+    return { ...d, settings: { ...d.settings, splitsDays: next } };
+  });
   const [playing, setPlaying] = useState<RoutineItem[] | null>(null);
   const day = today();
 
@@ -32,7 +41,7 @@ export function Mobility() {
     const next = new Set(ticked);
     if (next.has(id)) next.delete(id); else next.add(id);
     setTicks(routine, [...next], day);
-    if (next.size === items.length && !ticked.has(id)) toast(routine === "daily" ? "Daily mobility done" : "Prehab done");
+    if (next.size === items.length && !ticked.has(id)) toast(`${ROUTINE_NAME[routine]} done`);
   };
 
   const start = () => {
@@ -45,7 +54,7 @@ export function Mobility() {
     const merged = [...new Set([...ticked, ...ids])];
     setTicks(routine, merged, day);
     setPlaying(null);
-    if (merged.length === items.length) toast(routine === "daily" ? "Daily mobility done" : "Prehab done");
+    if (merged.length === items.length) toast(`${ROUTINE_NAME[routine]} done`);
   };
 
   return (
@@ -81,17 +90,43 @@ export function Mobility() {
         <p className="row-sub" style={{ margin: "12px 0 0" }}>The daily routine or post-run stretches keep the streak going.</p>
       </section>
 
+      <div className="card evening" style={{ marginTop: 8 }}>
+        <TypeIcon icon={Ruler} accent={flex.dueIn <= 0} />
+        <div className="row-main">
+          <div className="row-title">Flexibility check</div>
+          <div className="row-sub">
+            {!flex.last ? "Take your first check" : flex.dueIn > 0 ? `Next check: in ${flex.dueIn} ${flex.dueIn === 1 ? "day" : "days"}` : flex.dueIn === 0 ? "Next check: today" : `Due since ${fmtDayShort(addDays(flex.last.date, 14))}`}
+          </div>
+        </div>
+        <button className={`btn btn-sm ${flex.dueIn <= 0 ? "btn-primary" : "btn-secondary"}`} onClick={() => openSheet({ kind: "flex" })}>Log check</button>
+      </div>
+
       <div style={{ margin: "24px 0 12px" }}>
         <Segmented value={routine} onChange={(r: Routine) => mobilityTabStore.set(r)}
-          options={[{ value: "daily", label: `Daily · ~${routineMinutes(ROUTINE_ITEMS.daily)} min` }, { value: "prehab", label: `Prehab · ~${routineMinutes(ROUTINE_ITEMS.prehab)} min` }]} />
+          options={[{ value: "daily", label: "Daily" }, { value: "prehab", label: "Prehab" }, { value: "splits", label: "Splits" }]} />
       </div>
 
       <div className="section-head" style={{ alignItems: "center", marginBottom: 8 }}>
         <div className="row-sub" style={{ margin: "0 4px" }}>
-          {routine === "daily" ? "Every day, 10–15 min" : `Shins and ankles${prehabDays.length ? ` · ${prehabDays.join(" + ")}` : ""}`}
+          {routine === "daily" ? `Every day · ~${routineMinutes(items)} min`
+            : routine === "prehab" ? `Shins and ankles · ${prehabDays.join(" + ")} · ~${routineMinutes(items)} min`
+            : `Toe touch & front splits · ~${routineMinutes(items)} min`}
         </div>
         <div className="row-sub num" style={{ margin: "0 4px" }}>{ticked.size} of {items.length} done</div>
       </div>
+      {routine === "splits" && (
+        <div style={{ margin: "0 0 12px" }}>
+          <div className="day-pick" role="group" aria-label="Splits days">
+            {WEEKDAYS_SHORT.map((label, i) => (
+              <button key={label} className="chip" aria-pressed={sDays.includes(i)} onClick={() => toggleDay(i)}>{label}</button>
+            ))}
+          </div>
+          <p className="row-sub" style={{ margin: "8px 4px 0" }}>
+            {longRun ? "Long run today: skip splits, they’re not for after long runs. " : ""}
+            Do it warm, after a run, gym or a shower. Never cold, never to pain.
+          </p>
+        </div>
+      )}
       <div className="progress" style={{ margin: "0 0 12px" }}><div style={{ width: `${(ticked.size / items.length) * 100}%`, transition: "width 200ms" }} /></div>
 
       <div className="list">
@@ -123,7 +158,7 @@ export function Mobility() {
       </div>
 
       {playing && (
-        <Sheet title={routine === "daily" ? "Daily mobility" : "Prehab"} onClose={() => setPlaying(null)}>
+        <Sheet title={ROUTINE_NAME[routine]} onClose={() => setPlaying(null)}>
           <RoutinePlayer items={playing} onComplete={finish} onEnd={finish} />
         </Sheet>
       )}

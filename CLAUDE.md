@@ -62,8 +62,10 @@ interface GymLog extends Base { type: 'gym'; split: 'push'|'pull'|'legs'; varian
 interface SurfLog extends Base { type: 'surf'; spot?: string; board?: string; minutes: number | null;
   waveSize?: string; wind?: string; conditions?: string; notes?: string; rating?: number; countsAsCardio: boolean }
 interface WeightLog extends Base { type: 'weight'; kg: number }
-interface MobilityLog extends Base { type: 'mobility'; routine: 'daily'|'prehab'; itemsDone: string[]; complete: boolean }
-type Log = RunLog | GymLog | SurfLog | WeightLog | MobilityLog;
+interface MobilityLog extends Base { type: 'mobility'; routine: 'daily'|'prehab'|'postrun'|'splits'; itemsDone: string[]; complete: boolean }
+interface FlexLog extends Base { type: 'flex'; toeTouchCm: number | null;   // fingertips to floor, negative = past the toes
+  splitLeftCm: number | null; splitRightCm: number | null }                // front hip crease to floor, per front leg
+type Log = RunLog | GymLog | SurfLog | WeightLog | MobilityLog | FlexLog;
 
 interface Goal { id: ID; name: string; date: string; kind: 'time'|'distance';
   distanceKm?: number; targetTimeSec?: number;     // kind 'time': pace derived = time / distance
@@ -121,6 +123,7 @@ v1 gym exercise lists live in v1 `src/App.jsx` → `GYM_PLANS` (Push Day, Push D
     - Surfing: sessions per month (bars) + hours in water per month; cumulative totals (sessions + hours) for the year and all-time; breakdown by board and by spot.
     - All activities: sessions per month split by type (run / gym / surf / mobility).
 - [x] 4 Mobility: daily routine (~12 min) + prehab (Tue/Thu), per-item timers, tick-off, streak, shown on Today
+- [x] Splits routine (Mobility → Daily | Prehab | Splits, ~12 min, `settings.splitsDays` default Mon/Wed/Fri, hidden on Today when a long run is planned/logged; player supports `phases` (contract 5 s / relax 10 s) and `sidesBlocked`). Flexibility check (`FlexLog`, every 14 days, "Next check" card on Mobility, also in the + sheet) and History → Progress → Flex (toe touch + split per side, START → NOW, lower = better). Splits don't count toward the streak.
 - [x] Plan start date (Plan → Plan start, Restart plan) and Body view in History → Progress
 - [x] HM goal 1:55 / 25 Mar 2027 · editable weekly plan with dated versions · one-off Move to… / Skip this week · Pause running/gym/both (replaces away periods) · week browser in Plan (‹ ›, swipe, Week X of Y), Today strip opens Plan on that day
 

@@ -1,5 +1,5 @@
 import {
-  Dumbbell, Footprints, HeartPulse, Moon, PersonStanding, Scale, Waves, type LucideIcon,
+  Dumbbell, Footprints, HeartPulse, Moon, PersonStanding, Ruler, Scale, Waves, type LucideIcon,
 } from "lucide-react";
 import type { LogType, PlannedSession } from "../types";
 
@@ -12,6 +12,7 @@ export const LOG_ICON: Record<LogType, LucideIcon> = {
   surf: Waves,
   weight: Scale,
   mobility: PersonStanding,
+  flex: Ruler,
 };
 
 export const SESSION_ICON: Record<PlannedSession["kind"], LucideIcon> = {

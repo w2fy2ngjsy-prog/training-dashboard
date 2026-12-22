@@ -12,8 +12,8 @@ import { setDB, useDB } from "../lib/store";
 import { openSheet, toast } from "../lib/ui";
 import { openLogger } from "./LogSheet";
 import { logPostRun } from "./PostRunSheet";
-import { HeartPulse } from "lucide-react";
-import { findLog, ROUTINE_ITEMS, setTicks, streak, type Routine } from "../lib/mobility";
+import { HeartPulse, MoveHorizontal } from "lucide-react";
+import { findLog, ROUTINE_ITEMS, ROUTINE_NAME, setTicks, splitsToday, streak, type Routine } from "../lib/mobility";
 import type { Log } from "../types";
 
 function MobilityRow({ routine, logs, day, onOpen, extra }: { routine: Routine; logs: Log[]; day: string; onOpen: () => void; extra?: string }) {
@@ -22,9 +22,9 @@ function MobilityRow({ routine, logs, day, onOpen, extra }: { routine: Routine; 
   const done = n === items.length;
   return (
     <div className="row">
-      <TypeIcon icon={routine === "daily" ? PersonStanding : HeartPulse} accent={done} />
+      <TypeIcon icon={routine === "daily" ? PersonStanding : routine === "prehab" ? HeartPulse : MoveHorizontal} accent={done} />
       <button className="row-main" style={{ textAlign: "left" }} onClick={onOpen}>
-        <div className="row-title">{routine === "daily" ? "Mobility" : "Prehab"}</div>
+        <div className="row-title">{routine === "daily" ? "Mobility" : ROUTINE_NAME[routine]}</div>
         <div className="row-sub">
           {n > 0 && !done ? `${n} of ${items.length} done` : `~${routineMinutes(items)} min`}{extra ? ` · ${extra}` : ""}
         </div>
@@ -33,7 +33,7 @@ function MobilityRow({ routine, logs, day, onOpen, extra }: { routine: Routine; 
         <span className="status-done"><Check size={16} strokeWidth={2.6} />Done</span>
       ) : (
         <button className="check" style={{ width: 36, height: 36 }} aria-label={`Mark ${routine} done`}
-          onClick={() => { setTicks(routine, items.map((i) => i.id), day); toast(routine === "daily" ? "Daily mobility done" : "Prehab done"); }}>
+          onClick={() => { setTicks(routine, items.map((i) => i.id), day); toast(`${ROUTINE_NAME[routine]} done`); }}>
           <Check size={18} strokeWidth={2.6} color="var(--text-3)" />
         </button>
       )}
@@ -160,6 +160,7 @@ export function Today({ onSettings, onPlan, onPlanDay, onMobility }: { onSetting
           );
         })}
         {isPrehabDay(day) && <MobilityRow routine="prehab" logs={logs} day={day} onOpen={() => onMobility("prehab")} extra="shins and ankles" />}
+        {splitsToday(settings, logs, day) && <MobilityRow routine="splits" logs={logs} day={day} onOpen={() => onMobility("splits")} extra="do it warm" />}
         <MobilityRow routine="daily" logs={logs} day={day} onOpen={() => onMobility("daily")}
           extra={mob.current > 0 ? `${mob.current}-day streak` : undefined} />
       </div>

@@ -23,3 +23,6 @@ export const fmtKm = (km: number): string => (km >= 100 ? km.toFixed(0) : km.toF
 
 export const fmtKg = (kg: number): string =>
   kg >= 1000 ? `${(kg / 1000).toFixed(1)}t` : `${Math.round(kg)}`;
+
+/** Centimetres, one decimal only when needed; negative shown with a real minus. */
+export const fmtCm = (cm: number): string => `${cm < 0 ? "−" : ""}${Math.abs(cm) % 1 ? Math.abs(cm).toFixed(1) : Math.abs(cm)}`;

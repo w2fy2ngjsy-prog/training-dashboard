@@ -1,6 +1,6 @@
 import type { Log } from "../types";
 import { fmtRelative } from "../lib/date";
-import { fmtDuration, fmtKg, fmtKm, fmtMinutes, fmtPace } from "../lib/format";
+import { fmtCm, fmtDuration, fmtKg, fmtKm, fmtMinutes, fmtPace } from "../lib/format";
 import { LOG_ICON, TypeIcon } from "./icons";
 import { planTitle } from "../lib/gym";
 
@@ -35,11 +35,18 @@ export function describe(log: Log): { title: string; stats: Stat[] } {
       if (log.rating) stats.push({ v: String(log.rating), unit: "/10", l: "Rating" });
       return { title: log.spot ? `Surf · ${log.spot}` : "Surf", stats };
     }
+    case "flex": {
+      const stats: Stat[] = [];
+      if (log.toeTouchCm != null) stats.push({ v: fmtCm(log.toeTouchCm), unit: "cm", l: "Toe touch" });
+      if (log.splitLeftCm != null) stats.push({ v: fmtCm(log.splitLeftCm), unit: "cm", l: "Split L" });
+      if (log.splitRightCm != null) stats.push({ v: fmtCm(log.splitRightCm), unit: "cm", l: "Split R" });
+      return { title: "Flexibility check", stats };
+    }
     case "weight":
       return { title: "Bodyweight", stats: [{ v: log.kg.toFixed(1), unit: "kg", l: "Weight" }] };
     case "mobility":
       return {
-        title: log.routine === "prehab" ? "Prehab" : log.routine === "postrun" ? "Post-run stretches" : "Mobility",
+        title: log.routine === "prehab" ? "Prehab" : log.routine === "postrun" ? "Post-run stretches" : log.routine === "splits" ? "Toe touch & splits" : "Mobility",
         stats: [{ v: String(log.itemsDone.length), l: "Stretches" }],
       };
   }

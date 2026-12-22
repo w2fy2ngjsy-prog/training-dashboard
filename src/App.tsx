@@ -5,6 +5,7 @@ import { TabBar, type TabKey } from "./components/TabBar";
 import { weekStart } from "./lib/date";
 import { planTitle } from "./lib/gym";
 import { draftStore, gymOpenStore, mobilityTabStore, openSheet, planWeekStore, sheetStore, toastStore } from "./lib/ui";
+import { FlexSheet } from "./screens/forms/FlexSheet";
 import { MobilityEntrySheet } from "./screens/forms/MobilityEntrySheet";
 import { RunSheet } from "./screens/forms/RunSheet";
 import { SurfSheet } from "./screens/forms/SurfSheet";
@@ -34,6 +35,7 @@ function SheetHost() {
     case "run": return <RunSheet key={s.id ?? "new"} id={s.id} />;
     case "surf": return <SurfSheet key={s.id ?? "new"} id={s.id} />;
     case "weight": return <WeightSheet key={s.id ?? "new"} id={s.id} />;
+    case "flex": return <FlexSheet key={s.id ?? "new"} id={s.id} />;
     case "mobilityEntry": return <MobilityEntrySheet id={s.id} />;
     case "postrun": return <PostRunSheet long={s.long} evening={s.evening} />;
     case "goal": return <GoalSheet key={s.id ?? "new"} id={s.id} />;

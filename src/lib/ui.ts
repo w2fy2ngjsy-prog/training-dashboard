@@ -35,6 +35,7 @@ export type SheetState =
   | { kind: "run"; id?: string }
   | { kind: "surf"; id?: string }
   | { kind: "weight"; id?: string }
+  | { kind: "flex"; id?: string }
   | { kind: "mobilityEntry"; id: string }
   | { kind: "postrun"; long: boolean; evening?: boolean }
   | { kind: "goal"; id?: string }
@@ -77,7 +78,7 @@ export function toast(msg: string) {
 }
 
 // ── Mobility tab: which routine is shown ─────────────────────
-export const mobilityTabStore = createStore<"daily" | "prehab">("daily");
+export const mobilityTabStore = createStore<"daily" | "prehab" | "splits">("daily");
 
 // ── Plan tab: which week is shown (null = this week) ─────────
 export const planWeekStore = createStore<{ week: string; day?: string } | null>(null);

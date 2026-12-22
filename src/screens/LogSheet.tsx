@@ -9,6 +9,7 @@ const OPTIONS: { type: Exclude<LogType, "mobility">; label: string; sub: string 
   { type: "gym", label: "Gym", sub: "Push, Pull or Legs session" },
   { type: "surf", label: "Surf", sub: "Spot, board, time in the water" },
   { type: "weight", label: "Bodyweight", sub: "Weigh-in" },
+  { type: "flex", label: "Flexibility check", sub: "Toe touch and front splits, every 2 weeks" },
 ];
 
 export function openLogger(type: Exclude<LogType, "mobility">) {

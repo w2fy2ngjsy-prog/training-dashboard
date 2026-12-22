@@ -4,15 +4,21 @@ import type { RoutineItem } from "../data/routines";
 import { play, soundOn } from "../lib/sound";
 import { STROKE } from "./icons";
 
-interface Step { item: RoutineItem; side?: "Left" | "Right"; set?: number; last: boolean }
+interface Step { item: RoutineItem; side?: "Left" | "Right"; set?: number; phase?: string; sec: number; last: boolean }
 
-/** Each item → sets × sides steps. `last` marks the step that completes the item. */
+/** Each item → sets × sides (× phases) steps. `last` marks the step that completes the item. */
 const expand = (items: RoutineItem[]): Step[] =>
   items.flatMap((item): Step[] => {
     const sets = item.reps ? 1 : item.sets ?? 1;
     const sides: (Step["side"])[] = item.sides && !item.reps ? ["Left", "Right"] : [undefined];
+    const phases = item.phases ?? [{ label: undefined, sec: item.sec }];
+    const order: [number, Step["side"]][] = item.sidesBlocked
+      ? sides.flatMap((side) => Array.from({ length: sets }, (_, i): [number, Step["side"]] => [i + 1, side]))
+      : Array.from({ length: sets }, (_, i) => sides.map((side): [number, Step["side"]] => [i + 1, side])).flat();
     const out: Step[] = [];
-    for (let s = 1; s <= sets; s++) for (const side of sides) out.push({ item, side, set: sets > 1 ? s : undefined, last: false });
+    for (const [set, side] of order) for (const ph of phases) {
+      out.push({ item, side, set: sets > 1 ? set : undefined, phase: ph.label, sec: ph.sec, last: false });
+    }
     out[out.length - 1].last = true;
     return out;
   });
@@ -35,7 +41,7 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
   const steps = useMemo(() => expand(items), [items]);
   const [i, setI] = useState(0);
   const [running, setRunning] = useState(true);
-  const [remaining, setRemaining] = useState(steps[0].item.sec * 1000);
+  const [remaining, setRemaining] = useState(steps[0].sec * 1000);
   const endsAt = useRef(Date.now() + remaining);
   const done = useRef(new Set<string>());
   const lastTick = useRef("");
@@ -43,7 +49,7 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
   const isReps = !!step.item.reps;
 
   const goTo = useCallback((n: number, keepRunning = true) => {
-    const ms = steps[n].item.sec * 1000;
+    const ms = steps[n].sec * 1000;
     setI(n);
     lastTick.current = "";
     setRemaining(ms);
@@ -70,7 +76,7 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
       const left = endsAt.current - Date.now();
       // 3-2-1 count-in before the end of holds long enough to need one.
       const sec = Math.ceil(left / 1000);
-      if (sec >= 1 && sec <= 3 && step.item.sec > 5 && lastTick.current !== `${i}:${sec}`) {
+      if (sec >= 1 && sec <= 3 && step.sec > 5 && lastTick.current !== `${i}:${sec}`) {
         lastTick.current = `${i}:${sec}`;
         if (soundOn("stretch")) play("tick");
       }
@@ -88,14 +94,15 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
     return () => { lock?.release().catch(() => {}); };
   }, []);
 
-  const pct = isReps ? 0 : 100 - (remaining / (step.item.sec * 1000)) * 100;
-  const tags = [step.set && `Set ${step.set} of ${step.item.sets}`, step.side && `${step.side} side`].filter(Boolean).join(" · ");
+  const pct = isReps ? 0 : 100 - (remaining / (step.sec * 1000)) * 100;
+  const tags = [step.side && `${step.side} side`, step.set && `${step.item.phases ? "Round" : "Set"} ${step.set} of ${step.item.sets}`].filter(Boolean).join(" · ");
 
   return (
     <div className="player">
       <div className="player-step">{i + 1} of {steps.length}</div>
       <div className="player-name">{step.item.name}</div>
       <p className="player-cue">{step.item.cue}</p>
+      {step.phase && <div className="player-phase">{step.phase}</div>}
       {tags && <span className="player-side">{tags}</span>}
       <div className="player-time num">{isReps ? step.item.reps : fmt(remaining)}</div>
       <div className="progress" style={{ maxWidth: 280, margin: "0 auto", visibility: isReps ? "hidden" : "visible" }}>

@@ -4,17 +4,18 @@ import { Chart, StackedBars } from "../../components/Chart";
 import { GraphCard, startNow } from "../../components/GraphCard";
 import { STROKE } from "../../components/icons";
 import { fmtDayShort, parseDay, today, weekStart } from "../../lib/date";
-import { fmtKm, fmtPace } from "../../lib/format";
-import { activityMonths, bodyStats, exerciseStats, RANGES, rangeStart, runningSeries, surfStats, type Range } from "../../lib/progress";
+import { fmtCm, fmtKm, fmtPace } from "../../lib/format";
+import { activityMonths, bodyStats, exerciseStats, flexSeries, RANGES, rangeStart, runningSeries, surfStats, type Range } from "../../lib/progress";
 import { useDB } from "../../lib/store";
 import { openSheet } from "../../lib/ui";
 import type { Log } from "../../types";
 
-type Section = "running" | "strength" | "body" | "surf" | "all";
+type Section = "running" | "strength" | "body" | "flex" | "surf" | "all";
 const SECTIONS: { key: Section; label: string }[] = [
   { key: "running", label: "Running" },
   { key: "strength", label: "Strength" },
   { key: "body", label: "Body" },
+  { key: "flex", label: "Flex" },
   { key: "surf", label: "Surf" },
   { key: "all", label: "All" },
 ];
@@ -58,6 +59,7 @@ export function Progress() {
       {section === "running" && <Running logs={logs} start={start} goalKm={goalKm} goalPace={goalPace} />}
       {section === "strength" && <Strength logs={logs} start={start} />}
       {section === "body" && <Body logs={logs} start={start} target={settings.weightGoal?.target} />}
+      {section === "flex" && <Flex logs={logs} start={start} />}
       {section === "surf" && <Surf logs={logs} start={start} />}
       {section === "all" && <All logs={logs} start={start} />}
     </div>
@@ -162,6 +164,33 @@ function Body({ logs, start, target }: { logs: L; start: string; target?: number
         {target == null ? "Set a target in Settings" : "Edit target in Settings"}
       </button>
     </GraphCard>
+  );
+}
+
+const cm = (v: number) => `${fmtCm(v)} cm`;
+
+function Flex({ logs, start }: { logs: L; start: string }) {
+  const f = useMemo(() => flexSeries(logs, start), [logs, start]);
+  const sum = (pts: { x: string; y: number }[], pct = true) => {
+    const s = startNow(pts, cm, fmtDayShort, { lowerIsBetter: true, fmtDelta: cm });
+    // % change means nothing around zero (toe touch crosses the floor).
+    return s && !pct ? { ...s, pct: undefined } : s;
+  };
+  const emptyText = "Log a flexibility check every 2 weeks to see your progress.";
+  const cards = [
+    { title: "Toe touch", sub: "Fingertips to floor · dashed line: floor · below it = past your toes", pts: f.toe },
+    { title: "Front split · left leg front", sub: "Hip crease to floor · dashed line: full split", pts: f.left },
+    { title: "Front split · right leg front", sub: "Hip crease to floor · dashed line: full split", pts: f.right },
+  ];
+  return (
+    <>
+      {cards.map((c) => (
+        <GraphCard key={c.title} title={c.title} sub={c.sub} empty={c.pts.length < 2} emptyText={emptyText} summary={sum(c.pts, c.title !== "Toe touch")}>
+          <Chart data={c.pts} target={0} timeScale zeroBase={c.pts.every((p) => p.y >= 0)} fmtY={cm} fmtX={fmtDayShort} />
+        </GraphCard>
+      ))}
+      <button className="btn btn-secondary btn-block" onClick={() => openSheet({ kind: "flex" })}>Log a flexibility check</button>
+    </>
   );
 }
 

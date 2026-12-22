@@ -1,14 +1,14 @@
 import { DeleteButton } from "../../components/form";
 import { Sheet } from "../../components/Sheet";
-import { DAILY, LEGS_UP, POST_RUN, PREHAB } from "../../data/routines";
+import { DAILY, LEGS_UP, POST_RUN, PREHAB, SPLITS } from "../../data/routines";
 import { fmtDayFull } from "../../lib/date";
 import { deleteLog } from "../../lib/logs";
 import { useDB } from "../../lib/store";
 import { closeSheet, toast } from "../../lib/ui";
 import type { MobilityLog } from "../../types";
 
-const NAMES = Object.fromEntries([...POST_RUN, LEGS_UP, ...DAILY, ...PREHAB].map((i) => [i.id, i.name]));
-const TITLE = { daily: "Mobility", prehab: "Prehab", postrun: "Post-run stretches" } as const;
+const NAMES = Object.fromEntries([...POST_RUN, LEGS_UP, ...DAILY, ...PREHAB, ...SPLITS].map((i) => [i.id, i.name]));
+const TITLE = { daily: "Mobility", prehab: "Prehab", postrun: "Post-run stretches", splits: "Toe touch & splits" } as const;
 
 export function MobilityEntrySheet({ id }: { id: string }) {
   const log = useDB((d) => d.logs.find((l) => l.id === id)) as MobilityLog | undefined;

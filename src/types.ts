@@ -52,12 +52,22 @@ export interface WeightLog extends Base { type: "weight"; kg: number }
 
 export interface MobilityLog extends Base {
   type: "mobility";
-  routine: "daily" | "prehab" | "postrun";
+  routine: "daily" | "prehab" | "postrun" | "splits";
   itemsDone: string[];
   complete: boolean;
 }
 
-export type Log = RunLog | GymLog | SurfLog | WeightLog | MobilityLog;
+/** Flexibility check, every ~2 weeks. All in cm. */
+export interface FlexLog extends Base {
+  type: "flex";
+  /** Fingertips to floor; negative = past the toes. */
+  toeTouchCm: number | null;
+  /** Front hip crease to floor, left leg forward / right leg forward. */
+  splitLeftCm: number | null;
+  splitRightCm: number | null;
+}
+
+export type Log = RunLog | GymLog | SurfLog | WeightLog | MobilityLog | FlexLog;
 export type LogType = Log["type"];
 
 export interface Goal {
@@ -131,6 +141,8 @@ export interface Settings {
   restSec?: number;
   /** Settings → Sounds. Missing = on. */
   sounds?: { stretch?: boolean; rest?: boolean; flash?: boolean };
+  /** Weekdays (0 = Monday) for the splits routine. Missing = Mon, Wed, Fri. */
+  splitsDays?: number[];
 }
 
 export interface Meta {

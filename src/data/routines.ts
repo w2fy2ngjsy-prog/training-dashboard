@@ -9,6 +9,10 @@ export interface RoutineItem {
   sets?: number;
   /** Rep-based item: shows this instead of a countdown and waits for "Done". */
   reps?: string;
+  /** Run all sets on one side before switching (default alternates sides each set). */
+  sidesBlocked?: boolean;
+  /** Split each set into timed phases, e.g. contract 5 s then stretch 10 s. Seconds add up to `sec`. */
+  phases?: { label: string; sec: number }[];
 }
 
 export const POST_RUN: RoutineItem[] = [
@@ -40,6 +44,24 @@ export const PREHAB: RoutineItem[] = [
   { id: "p-calf-single", name: "Single-leg calf raises", cue: "Full range on a step if you have one, slow on the way down.", sec: 0, reps: "2 × 10 per leg" },
   { id: "p-balance", name: "Single-leg balance", cue: "Soft knee, tall posture. Close your eyes when it gets easy.", sec: 30, sides: true, sets: 2 },
 ];
+
+const GENTLE = "Mild stretch only, never pain. No bouncing.";
+
+export const SPLITS: RoutineItem[] = [
+  { id: "s-fold", name: "Standing forward fold", cue: `Knees soft, then straighten them slowly. ${GENTLE}`, sec: 60 },
+  { id: "s-pike", name: "Seated pike stretch", cue: `Legs straight, toes pulled back, hinge from the hips with a long back. ${GENTLE}`, sec: 60 },
+  {
+    id: "s-cr", name: "Contract-relax hamstring", sec: 15, sides: true, sets: 4, sidesBlocked: true,
+    cue: "Lying, strap or towel around the foot, leg straight. Press into the strap, then relax and ease further. Never pain.",
+    phases: [{ label: "Press into the strap", sec: 5 }, { label: "Relax and pull further", sec: 10 }],
+  },
+  { id: "s-half", name: "Half splits", cue: `Back knee down, front leg straight, hips square. ${GENTLE}`, sec: 60, sides: true },
+  { id: "s-lunge", name: "Low lunge / couch stretch", cue: `Stretch the back-leg hip flexor, squeeze the glute, hips square. ${GENTLE}`, sec: 60, sides: true },
+  { id: "s-lizard", name: "Lizard pose", cue: `Front foot outside the hand, sink the hips low and slow. ${GENTLE}`, sec: 45, sides: true },
+  { id: "s-slide", name: "Front split slides", cue: `On hands or blocks, slide only as far as comfortable, hips square. ${GENTLE}`, sec: 45, sides: true },
+];
+
+export const DEFAULT_SPLITS_DAYS = [0, 2, 4];
 
 export const postRunItems = (long: boolean) => (long ? [...POST_RUN, LEGS_UP] : POST_RUN);
 

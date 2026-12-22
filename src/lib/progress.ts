@@ -1,4 +1,4 @@
-import type { GymLog, GymSet, Log, RunLog, SurfLog, WeightLog } from "../types";
+import type { FlexLog, GymLog, GymSet, Log, RunLog, SurfLog, WeightLog } from "../types";
 import { addDays, today as todayFn, weekStart } from "./date";
 import { e1rm } from "./logs";
 
@@ -127,7 +127,7 @@ export function surfStats(logs: Log[], start: string, today = todayFn()) {
 
 // ── All activities ───────────────────────────────────────────
 export function activityMonths(logs: Log[], start: string, today = todayFn()) {
-  const list = logs.filter((l) => l.date >= start && l.type !== "weight");
+  const list = logs.filter((l) => l.date >= start && l.type !== "weight" && l.type !== "flex");
   if (!list.length) return [];
   const first = list.reduce((a, l) => (l.date < a ? l.date : a), today);
   return monthsBetween(first, today).map((m) => {
@@ -170,4 +170,12 @@ export function bodyStats(logs: Log[], start: string, target?: number, today = t
 
   const latest = all.at(-1)?.y;
   return { points, weekly, latest, toGo: latest != null && target != null ? latest - target : null, perWeek };
+}
+
+// ── Flexibility ──────────────────────────────────────────────
+export function flexSeries(logs: Log[], start: string) {
+  const checks = logs.filter((l): l is FlexLog => l.type === "flex" && l.date >= start).sort(asc);
+  const pick = (k: "toeTouchCm" | "splitLeftCm" | "splitRightCm") =>
+    checks.filter((c) => c[k] != null).map((c) => ({ x: c.date, y: c[k]! }));
+  return { toe: pick("toeTouchCm"), left: pick("splitLeftCm"), right: pick("splitRightCm") };
 }

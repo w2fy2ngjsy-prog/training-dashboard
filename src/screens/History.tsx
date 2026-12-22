@@ -27,6 +27,7 @@ const EMPTY: Record<LogType | "all", { text: string; action?: string }> = {
   surf: { text: "No surfs yet.", action: "Log a surf" },
   weight: { text: "No weigh-ins yet.", action: "Log your weight" },
   mobility: { text: "No mobility sessions yet. They appear here after stretching." },
+  flex: { text: "No flexibility checks yet." },
 };
 
 export function openLog(l: Log) {
@@ -42,7 +43,7 @@ export function History({ onLog }: { onLog: () => void }) {
 
   const groups = useMemo(() => {
     const list = logs
-      .filter((l) => filter === "all" || l.type === filter)
+      .filter((l) => filter === "all" || l.type === filter || (filter === "mobility" && l.type === "flex"))
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
     const out: { month: string; items: typeof list }[] = [];
     for (const l of list) {
