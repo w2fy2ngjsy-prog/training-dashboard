@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { RoutinePlayer } from "../components/RoutinePlayer";
 import { Sheet } from "../components/Sheet";
+import { StretchArt } from "../components/StretchArt";
 import { postRunItems, routineMinutes } from "../data/routines";
 import { today } from "../lib/date";
 import { newId, saveLog } from "../lib/logs";
 import { setDB } from "../lib/store";
-import { closeSheet, toast } from "../lib/ui";
+import { closeSheet, openSheet, toast } from "../lib/ui";
 import { unlockAudio } from "../lib/sound";
 
 export function logPostRun(itemsDone: string[], complete: boolean) {
@@ -52,6 +53,9 @@ export function PostRunSheet({ long, evening }: { long: boolean; evening?: boole
           {items.map((it, n) => (
             <div className="row plain" key={it.id}>
               <span className="set-no num" style={{ width: 20 }}>{n + 1}</span>
+              <button className="illus-btn" onClick={() => openSheet({ kind: "stretch", id: it.id, back: { kind: "postrun", long, evening } })} aria-label={`How to: ${it.name}`}>
+                <StretchArt id={it.id} name={it.name} />
+              </button>
               <div className="row-main">
                 <div className="row-title">{it.name}</div>
                 <div className="row-sub">{it.cue}</div>

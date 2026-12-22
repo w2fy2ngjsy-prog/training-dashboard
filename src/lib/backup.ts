@@ -1,12 +1,14 @@
 import type { DB } from "../types";
 import { toDay } from "./date";
 import { migrateV1, readV1FromStorage, V1_KEYS } from "./migrateV1";
+import { exportPhotos, importPhotos } from "./photos";
 import { getDB, mergeLogs, normalize, setDB } from "./store";
 
 export async function exportBackup(): Promise<string> {
   const db = getDB();
+  const photos = await exportPhotos();
   const json = JSON.stringify(
-    { app: "training-v2", exportedAt: new Date().toISOString(), data: db, legacy: readV1FromStorage() },
+    { app: "training-v2", exportedAt: new Date().toISOString(), data: db, legacy: readV1FromStorage(), photos },
     null, 2,
   );
   const name = `training-backup-${toDay(new Date())}.json`;
@@ -40,10 +42,12 @@ export function planImport(text: string): ImportPlan {
 
   if (obj?.app === "training-v2" && obj.data && typeof obj.data === "object") {
     const data = normalize(obj.data as Partial<DB>);
+    const photos = obj.photos && typeof obj.photos === "object" ? (obj.photos as Record<string, string>) : null;
+    const n = photos ? Object.keys(photos).length : 0;
     return {
       ok: true, kind: "v2",
-      summary: `Replace all current data with this backup (${data.logs.length} entries)?`,
-      apply: () => setDB(data),
+      summary: `Replace all current data with this backup (${data.logs.length} entries${n ? `, ${n} exercise photo${n === 1 ? "" : "s"}` : ""})?`,
+      apply: () => { setDB(data); if (photos) importPhotos(photos).catch(() => {}); },
     };
   }
 

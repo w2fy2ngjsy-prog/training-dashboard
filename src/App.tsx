@@ -18,6 +18,7 @@ import { Mobility } from "./screens/Mobility";
 import { Plan } from "./screens/Plan";
 import { PostRunSheet } from "./screens/PostRunSheet";
 import { SettingsSheet } from "./screens/SettingsSheet";
+import { StretchSheet } from "./screens/StretchSheet";
 import { Today } from "./screens/Today";
 import { GoalSheet } from "./screens/plan/GoalSheet";
 import { PauseSheet } from "./screens/plan/PauseSheet";
@@ -43,6 +44,7 @@ function SheetHost() {
     case "pause": return <PauseSheet key={s.id ?? "new"} id={s.id} />;
     case "session": return <SessionSheet day={s.day} id={s.id} />;
     case "exercise": return <ExerciseSheet name={s.name} />;
+    case "stretch": return <StretchSheet id={s.id} onClose={() => sheetStore.set(s.back ?? null)} />;
   }
 }
 

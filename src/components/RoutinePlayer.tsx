@@ -1,3 +1,4 @@
+import { StretchArt } from "./StretchArt";
 import { Check, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RoutineItem } from "../data/routines";
@@ -104,6 +105,7 @@ export function RoutinePlayer({ items, onComplete, onEnd }: {
       <p className="player-cue">{step.item.cue}</p>
       {step.phase && <div className="player-phase">{step.phase}</div>}
       {tags && <span className="player-side">{tags}</span>}
+      <StretchArt id={step.item.id} name={step.item.name} size="large" />
       <div className="player-time num">{isReps ? step.item.reps : fmt(remaining)}</div>
       <div className="progress" style={{ maxWidth: 280, margin: "0 auto", visibility: isReps ? "hidden" : "visible" }}>
         <div style={{ width: `${pct}%`, transition: "width 200ms linear" }} />

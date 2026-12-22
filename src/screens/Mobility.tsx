@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Segmented } from "../components/form";
 import { STROKE, TypeIcon } from "../components/icons";
 import { RoutinePlayer } from "../components/RoutinePlayer";
+import { StretchArt } from "../components/StretchArt";
 import { Sheet } from "../components/Sheet";
 import { PREHAB_DAYS } from "../data/defaults";
 import { routineMinutes, type RoutineItem } from "../data/routines";
@@ -133,14 +134,21 @@ export function Mobility() {
         {items.map((it) => {
           const on = ticked.has(it.id);
           return (
-            <button className="row" key={it.id} onClick={() => toggle(it.id)} aria-pressed={on}>
-              <span className={`check${on ? " on" : ""}`} aria-hidden><Check size={16} strokeWidth={3} /></span>
-              <div className="row-main">
-                <div className="row-title" style={on ? { color: "var(--text-2)" } : undefined}>{it.name}</div>
-                <div className="row-sub">{it.cue}</div>
-              </div>
-              <div className="row-trail num" style={{ fontSize: 13, whiteSpace: "nowrap", alignSelf: "flex-start", marginTop: 2 }}>{dur(it)}</div>
-            </button>
+            <div className="row stretch-row" key={it.id}>
+              <button className={`check${on ? " on" : ""} tick-btn`} onClick={() => toggle(it.id)} aria-pressed={on} aria-label={`${on ? "Untick" : "Tick"} ${it.name}`}>
+                <Check size={16} strokeWidth={3} />
+              </button>
+              <button className="illus-btn" onClick={() => openSheet({ kind: "stretch", id: it.id })} aria-label={`How to: ${it.name}`}>
+                <StretchArt id={it.id} name={it.name} />
+              </button>
+              <button className="row-tap" onClick={() => toggle(it.id)} aria-pressed={on}>
+                <div className="row-main">
+                  <div className="row-title" style={on ? { color: "var(--text-2)" } : undefined}>{it.name}</div>
+                  <div className="row-sub">{it.cue}</div>
+                </div>
+                <div className="row-trail num" style={{ fontSize: 13, whiteSpace: "nowrap", alignSelf: "flex-start", marginTop: 2 }}>{dur(it)}</div>
+              </button>
+            </div>
           );
         })}
       </div>

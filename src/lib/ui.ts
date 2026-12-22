@@ -42,7 +42,8 @@ export type SheetState =
   | { kind: "planEdit"; day?: number }
   | { kind: "pause"; id?: string }
   | { kind: "session"; day: string; id: string }
-  | { kind: "exercise"; name: string };
+  | { kind: "exercise"; name: string }
+  | { kind: "stretch"; id: string; back?: SheetState };
 
 export const sheetStore = createStore<SheetState>(null);
 export const openSheet = (s: SheetState) => sheetStore.set(s);
